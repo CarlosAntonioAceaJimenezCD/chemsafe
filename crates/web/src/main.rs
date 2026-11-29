@@ -447,7 +447,7 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 /* --- Opciones nativas --- */
 .offline-panel{max-width:1180px;margin:var(--sp-5) auto;width:calc(100% - 40px)}
 .opciones{display:flex;flex-direction:column;gap:var(--sp-3);margin:var(--sp-4) 0}
-.opcion{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--step-0);color:var(--gray-200);flex-wrap:wrap}
+.opcion{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--step-0);color:var(--ink);flex-wrap:wrap}
 .opcion input[type=checkbox]{width:18px;height:18px;accent-color:var(--green-600)}
 .opcion input[type=text],.opcion input[type=password],.opcion select{flex:1;min-width:220px;
   background:var(--input-bg);color:var(--ink);border:1px solid var(--line);
