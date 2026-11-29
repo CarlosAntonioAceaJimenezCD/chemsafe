@@ -1312,7 +1312,12 @@ pub fn localized_name(synonyms: &[String], lang: &str) -> Option<String> {
             .cloned()
         {
             // Quitar la etiqueta entre corchetes para mostrar solo el nombre.
-            return found.map(|s| s.replacen(marca, "", 1).trim().to_string());
+            return found.map(|s| {
+                let pos = s.to_lowercase().find(marca)?;
+                let mut limpio = s.clone();
+                limpio.replace_range(pos..pos + marca.len(), "");
+                Some(limpio.trim().to_string())
+            }).flatten();
         }
     }
     None
