@@ -805,7 +805,8 @@ fn url_issue(titulo: &str, cuerpo: &str) -> String {
 /// Copia un identificador al portapapeles del documento de la app.
 fn copiar_al_portapapeles(texto: &str) {
     dioxus::document::eval(&format!(
-        "(function(){{try{{navigator.clipboard.writeText({:?});}}catch(e){{}}}})()",
+        "(function(){{var t={:?};function fallback(){{var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{{document.execCommand('copy');}}catch(e){{}}document.body.removeChild(a);}}\
+         if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(t).catch(fallback);}}else{{fallback();}}}})()",
         texto
     ));
 }
@@ -829,7 +830,7 @@ fn exportar_comparacion(items: &[(String, String, String)], pares: &[CameoVisibl
         })).collect::<Vec<_>>(),
     });
     dioxus::document::eval(&format!(
-        "(function(){{var b=new Blob([{:?}],{{type:'application/json'}});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download='comparacion-sustancias.json';a.click();URL.revokeObjectURL(u);}})()",
+        "(function(){{var b=new Blob([{:?}],{{type:'application/json'}});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download='comparacion-sustancias.json';a.style.display='none';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){{URL.revokeObjectURL(u);}},2000);}})()",
         datos.to_string()
     ));
 }
@@ -1006,12 +1007,12 @@ fn tema_efectivo(preferencia: &str) -> &'static str {
 /// Siluetas de los continentes en negro (derivadas de un mapa GeoJSON público).
 fn continent_svg(name: &str, class: &str) -> String {
     let d = match name {
-        "{txt(\"continent_international\", lang_ui)}" => r##"M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M2,12 L22,12 M12,2 C7,7 7,17 12,22 M12,2 C17,7 17,17 12,22"##,
-        "{txt(\"continent_america\", lang_ui)}" => r##"M18.8,4.9 L18.9,5.1 L18.4,5.5 L18.5,5.6 L17.8,5.5 L17.3,5.0 L17.6,4.9 L17.3,5.0 L17.5,4.8 L17.1,4.7 L17.6,4.6 L17.0,4.6 L17.6,4.5 L17.1,4.5 L17.6,4.5 L17.1,4.4 L17.5,4.2 L16.9,4.1 L17.5,4.1 L17.2,4.0 L17.3,3.9 L16.8,4.0 L17.0,3.8 L16.4,3.4 L15.0,3.3 L14.6,3.2 L15.3,3.1 L14.3,3.0 L16.1,2.5 L19.0,2.4 L18.0,2.4 L18.5,2.4 L18.2,2.3 L21.6,2.4 L20.0,2.5 L21.6,2.5 L21.2,2.7 L23.0,2.6 L21.7,2.7 L22.4,2.7 L21.8,2.8 L21.9,2.9 L21.5,3.1 L22.0,3.2 L21.4,3.2 L21.9,3.5 L20.7,3.7 L21.6,4.1 L20.6,3.9 L21.0,4.0 L20.5,4.1 L21.5,4.2 L20.0,4.4 L19.7,4.7 L18.8,4.9 Z M6.3,6.2 L6.0,6.2 L5.6,5.7 L5.4,5.8 L3.9,5.4 L3.3,5.7 L3.6,5.4 L1.7,6.3 L2.6,5.7 L1.8,5.8 L1.9,5.5 L1.6,5.6 L1.3,5.4 L2.0,4.9 L1.0,4.8 L2.1,4.7 L1.2,4.4 L2.6,4.0 L5.6,4.4 L6.6,4.1 L9.5,4.7 L9.5,4.4 L9.7,4.4 L10.9,4.4 L11.1,4.7 L11.5,4.4 L11.0,4.1 L11.3,3.9 L12.3,4.6 L12.7,4.3 L12.6,4.2 L13.2,4.3 L13.0,4.4 L13.2,4.6 L12.6,4.6 L12.8,4.7 L11.8,4.7 L12.4,4.9 L11.4,5.0 L11.9,5.2 L11.5,5.2 L11.3,5.7 L11.6,6.0 L13.1,6.3 L13.2,6.8 L13.5,6.8 L13.4,6.3 L13.9,6.1 L13.6,5.8 L13.7,5.2 L14.8,5.4 L14.6,5.6 L15.0,5.8 L14.9,5.9 L15.5,5.5 L16.1,6.3 L16.5,6.3 L16.1,6.5 L16.8,6.5 L16.2,6.9 L14.6,7.2 L14.8,7.2 L14.2,7.6 L15.4,7.1 L15.6,7.2 L15.2,7.3 L16.0,7.6 L15.4,7.9 L15.7,7.6 L15.2,7.7 L14.7,7.9 L14.8,8.2 L14.2,8.2 L13.9,8.8 L14.0,8.4 L13.8,8.5 L14.0,9.0 L13.2,9.6 L13.3,10.5 L13.0,9.9 L12.5,9.7 L11.9,9.7 L12.0,9.9 L11.3,9.8 L10.9,10.1 L11.1,11.4 L11.8,11.4 L11.9,11.0 L12.4,11.0 L12.1,11.8 L12.9,11.9 L12.8,12.4 L13.1,12.7 L13.4,12.8 L13.2,13.0 L12.6,12.6 L12.3,12.1 L10.1,11.4 L8.5,9.5 L9.2,10.7 L8.9,10.6 L8.1,9.3 L7.2,8.5 L7.3,7.5 L7.1,7.2 L7.4,7.3 L7.1,6.9 L6.7,6.8 L6.8,6.7 L6.3,6.4 L6.3,6.2 Z M13.7,12.9 L13.8,12.9 L14.5,12.3 L14.5,12.7 L14.8,12.3 L15.0,12.5 L15.9,12.5 L15.8,12.6 L16.4,13.1 L17.0,13.2 L16.9,13.7 L17.4,13.4 L17.6,13.8 L17.2,14.2 L17.5,14.1 L17.6,14.4 L18.0,14.1 L18.3,14.2 L18.3,14.5 L19.0,14.4 L19.7,14.8 L18.8,17.1 L17.8,17.6 L17.8,18.0 L17.0,18.9 L16.5,18.8 L16.6,19.2 L15.8,19.4 L15.8,19.7 L15.5,19.7 L15.7,20.0 L15.1,20.5 L15.4,20.7 L14.9,21.0 L15.0,21.4 L14.9,21.4 L15.5,21.7 L14.5,21.6 L14.9,21.6 L14.7,21.5 L14.8,21.4 L14.3,21.5 L14.6,21.4 L14.3,21.4 L14.4,21.3 L14.1,21.0 L14.3,20.7 L14.0,20.6 L14.4,20.2 L14.3,19.2 L14.8,17.0 L14.7,16.6 L13.9,16.1 L13.2,14.8 L13.4,14.4 L13.2,14.1 L13.8,13.5 L13.7,12.9 Z M17.2,7.3 L16.3,7.3 L16.8,6.8 L16.6,7.0 L17.1,7.1 L17.2,7.3 Z M12.7,4.0 L12.6,3.8 L12.8,3.8 L12.6,3.7 L13.2,3.7 L13.2,3.9 L14.0,3.8 L13.9,3.9 L15.0,4.1 L14.7,4.2 L15.1,4.1 L14.8,4.2 L16.0,4.6 L15.7,4.9 L15.4,4.8 L15.6,4.7 L14.9,4.7 L15.5,5.0 L15.5,5.2 L14.9,5.1 L15.3,5.3 L13.6,4.9 L14.4,4.6 L13.5,4.1 L12.6,4.2 L11.9,3.9 L12.7,3.6 L12.4,3.8 L12.7,4.0 Z M15.9,2.5 L13.6,2.9 L14.1,2.9 L13.5,2.9 L14.1,3.0 L13.1,3.1 L13.7,3.2 L13.2,3.3 L12.0,3.3 L13.0,3.0 L12.4,3.0 L13.2,2.9 L12.5,2.7 L13.3,2.8 L12.9,2.7 L13.8,2.6 L11.7,2.5 L15.9,2.5 Z M13.3,3.5 L11.8,3.5 L11.0,3.2 L13.3,3.5 Z M11.1,2.8 L11.5,2.6 L12.7,2.9 L11.7,3.0 L11.4,2.9 L11.9,2.9 L11.1,2.8 Z M11.1,3.8 L10.7,4.0 L10.2,3.8 L10.9,3.6 L11.1,3.8 Z M10.4,4.2 L8.7,4.4 L8.1,4.2 L9.0,4.1 L7.9,3.9 L8.5,3.7 L9.5,3.9 L9.6,3.7 L10.4,4.2 Z M8.4,3.7 L7.4,4.0 L6.9,3.9 L7.1,3.6 L8.4,3.7 Z"##,
-        "{txt(\"continent_europe\", lang_ui)}" => r##"M11.5,13.3 L11.4,12.9 L11.9,12.9 L11.9,12.7 L11.7,12.6 L12.6,12.3 L12.5,12.1 L12.6,12.1 L12.5,12.1 L12.7,12.0 L12.6,12.2 L12.9,12.3 L13.3,12.2 L13.3,12.0 L13.5,12.0 L13.4,11.9 L13.8,11.9 L13.3,11.8 L13.3,11.7 L13.6,11.6 L13.4,11.5 L13.1,11.7 L13.2,11.9 L13.0,12.0 L13.0,12.1 L12.8,12.2 L12.7,11.9 L12.5,12.0 L12.3,12.0 L12.4,11.8 L12.3,11.8 L12.5,11.8 L12.3,11.7 L12.7,11.7 L12.6,11.6 L13.1,11.3 L13.5,11.2 L14.5,11.4 L14.4,11.5 L13.9,11.4 L14.3,11.6 L14.2,11.6 L14.7,11.5 L14.6,11.3 L14.8,11.4 L14.7,11.4 L14.8,11.5 L15.3,11.3 L15.6,11.4 L15.7,11.3 L16.2,11.4 L16.1,11.2 L16.4,11.1 L16.5,11.4 L16.2,11.5 L16.4,11.5 L16.6,11.3 L16.8,11.4 L16.5,11.3 L16.5,11.2 L16.6,11.1 L16.7,11.2 L16.8,11.2 L16.6,11.1 L17.1,11.2 L17.1,11.3 L17.1,11.2 L16.9,11.0 L17.3,11.1 L17.4,11.0 L17.2,11.0 L17.3,11.0 L18.1,10.9 L18.4,10.8 L19.0,10.9 L18.4,11.1 L19.6,11.0 L19.9,11.1 L19.8,11.1 L20.0,11.2 L20.6,11.2 L20.6,11.1 L21.7,11.2 L21.8,11.4 L22.4,11.3 L22.4,11.3 L23.0,11.3 L23.0,11.6 L22.7,11.6 L22.8,11.6 L23.0,11.7 L22.0,11.9 L21.9,12.0 L22.0,12.1 L21.6,12.4 L21.6,12.0 L22.1,11.7 L21.8,11.8 L21.8,11.8 L21.6,11.8 L21.5,11.9 L20.6,12.0 L20.3,12.2 L20.6,12.3 L20.6,12.6 L20.1,12.9 L20.0,12.9 L20.2,12.6 L20.0,12.6 L19.6,12.3 L19.3,12.3 L19.2,12.5 L18.6,12.5 L18.0,12.4 L17.9,12.5 L17.6,12.4 L17.3,12.5 L16.9,12.4 L16.7,12.2 L16.5,12.3 L16.2,12.2 L15.7,12.2 L15.8,12.3 L15.7,12.4 L15.8,12.4 L15.1,12.4 L14.9,12.5 L14.8,12.6 L15.0,12.7 L14.9,12.8 L14.9,13.0 L14.2,12.8 L14.4,12.7 L14.2,12.7 L14.2,12.8 L14.1,12.8 L13.9,12.7 L13.7,13.0 L13.4,13.1 L13.4,13.3 L13.2,13.0 L12.8,12.7 L12.8,12.8 L13.1,13.1 L13.0,13.1 L13.0,13.2 L13.0,13.1 L12.5,12.8 L12.2,12.9 L11.9,13.3 L11.5,13.3 Z M11.2,11.6 L10.9,11.7 L10.5,11.5 L11.2,11.6 Z M1.0,11.3 L1.6,11.5 L1.4,11.6 L1.1,11.5 L1.0,11.6 L1.0,11.3 Z M11.8,12.4 L11.7,12.4 L11.8,12.3 L11.7,12.1 L11.6,12.2 L11.7,12.0 L11.9,12.0 L11.8,12.1 L12.1,12.3 L12.1,12.4 L11.7,12.5 L11.8,12.4 Z M13.0,10.9 L12.9,10.8 L13.0,10.8 L12.8,10.8 L13.1,10.8 L12.7,10.7 L13.3,10.7 L13.0,10.9 Z M20.7,12.2 L20.8,12.6 L20.8,12.5 L20.8,12.7 L20.7,12.7 L20.7,12.2 Z"##,
-        "{txt(\"continent_africa\", lang_ui)}" => r##"M1.5,7.9 L2.0,6.9 L1.7,5.7 L2.4,4.4 L5.0,1.5 L9.8,1.0 L10.2,1.1 L10.0,2.1 L12.6,3.2 L13.5,2.3 L17.3,2.8 L17.3,3.9 L16.7,3.4 L18.9,7.8 L20.0,8.6 L20.1,9.5 L21.5,9.9 L21.8,9.0 L22.5,8.8 L22.5,9.2 L18.8,13.8 L19.3,16.9 L17.4,18.4 L17.6,19.8 L15.3,22.5 L12.9,23.0 L12.4,22.8 L10.4,17.9 L11.1,15.7 L10.9,14.2 L9.5,12.6 L9.8,11.1 L8.6,11.1 L8.0,10.4 L4.5,11.1 L1.5,7.9 Z M20.4,17.3 L21.5,16.9 L21.9,16.0 L22.2,17.1 L20.7,20.2 L20.0,19.2 L20.4,17.3 Z"##,
-        "{txt(\"continent_asia\", lang_ui)}" => r##"M23.0,8.3 L21.9,8.5 L22.3,7.9 L23.0,8.3 Z M20.3,10.0 L21.7,9.4 L22.2,8.6 L22.0,9.8 L20.3,10.0 Z M22.1,17.9 L21.6,17.3 L20.8,16.8 L20.6,17.0 L20.5,16.8 L20.8,16.7 L20.3,16.5 L20.8,16.4 L21.1,16.9 L21.6,16.5 L22.1,16.7 L22.1,17.9 Z M4.2,13.9 L4.0,13.1 L2.5,11.1 L2.8,9.5 L1.2,9.5 L1.0,8.9 L2.3,8.5 L3.6,8.7 L3.9,8.6 L3.7,8.2 L5.1,8.6 L5.5,8.9 L5.2,9.3 L6.1,9.5 L5.9,8.8 L6.3,8.7 L5.4,8.1 L6.0,7.7 L5.1,7.7 L4.8,7.1 L5.5,6.7 L7.5,6.9 L7.2,6.7 L7.6,6.5 L7.4,6.3 L8.9,6.1 L9.7,6.4 L10.3,6.2 L10.9,6.9 L12.3,7.2 L13.2,6.9 L14.1,7.1 L14.4,6.7 L16.2,7.2 L17.9,7.1 L18.3,6.6 L18.9,6.4 L20.3,7.5 L21.0,7.4 L19.6,9.0 L19.9,9.8 L19.5,10.0 L19.5,9.3 L19.1,9.2 L19.1,8.9 L18.5,9.1 L18.6,8.7 L17.8,9.1 L18.1,9.4 L18.8,9.4 L18.1,9.8 L18.6,10.4 L18.2,10.3 L18.6,10.6 L18.3,10.7 L18.6,10.9 L17.6,12.0 L17.1,12.0 L16.5,12.5 L16.3,12.3 L15.8,12.4 L15.6,12.8 L16.2,13.5 L16.2,14.2 L15.5,14.7 L15.5,14.4 L14.6,13.8 L14.4,14.6 L15.4,16.0 L14.8,15.7 L14.3,14.7 L14.2,13.2 L13.5,13.3 L13.5,12.7 L12.9,11.9 L11.0,13.4 L10.8,14.6 L10.4,14.8 L9.7,13.3 L9.6,12.2 L9.2,12.5 L8.9,12.2 L9.2,12.0 L8.4,11.5 L6.1,11.3 L5.2,10.6 L5.0,10.9 L5.6,11.8 L6.6,11.4 L7.2,12.1 L6.8,12.8 L4.2,13.9 Z M17.8,15.5 L18.1,16.1 L17.5,16.9 L16.5,16.8 L16.3,15.9 L16.7,16.0 L17.7,15.0 L18.1,15.3 L17.8,15.5 Z M15.7,16.8 L15.6,17.3 L15.0,17.0 L13.7,15.2 L15.7,16.8 Z"##,
-        "{txt(\"continent_oceania\", lang_ui)}" => r##"M21.3,20.0 L20.1,19.8 L22.5,17.8 L23.0,18.1 L21.3,20.0 Z M2.5,15.8 L1.4,15.6 L1.0,11.0 L3.6,10.1 L5.4,8.1 L6.7,8.6 L7.6,7.1 L9.2,7.4 L8.8,8.5 L10.7,9.5 L11.4,6.9 L12.8,9.9 L15.3,12.5 L15.3,14.4 L14.1,16.7 L12.8,17.3 L11.0,17.0 L9.8,15.5 L9.3,15.9 L9.7,14.9 L9.0,15.8 L8.2,14.7 L2.5,15.8 Z M10.9,4.0 L13.2,5.2 L14.4,6.9 L12.1,5.8 L10.8,6.4 L10.9,4.0 Z"##,
+        "Marco internacional" => r##"M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M2,12 L22,12 M12,2 C7,7 7,17 12,22 M12,2 C17,7 17,17 12,22"##,
+        "America" => r##"M18.8,4.9 L18.9,5.1 L18.4,5.5 L18.5,5.6 L17.8,5.5 L17.3,5.0 L17.6,4.9 L17.3,5.0 L17.5,4.8 L17.1,4.7 L17.6,4.6 L17.0,4.6 L17.6,4.5 L17.1,4.5 L17.6,4.5 L17.1,4.4 L17.5,4.2 L16.9,4.1 L17.5,4.1 L17.2,4.0 L17.3,3.9 L16.8,4.0 L17.0,3.8 L16.4,3.4 L15.0,3.3 L14.6,3.2 L15.3,3.1 L14.3,3.0 L16.1,2.5 L19.0,2.4 L18.0,2.4 L18.5,2.4 L18.2,2.3 L21.6,2.4 L20.0,2.5 L21.6,2.5 L21.2,2.7 L23.0,2.6 L21.7,2.7 L22.4,2.7 L21.8,2.8 L21.9,2.9 L21.5,3.1 L22.0,3.2 L21.4,3.2 L21.9,3.5 L20.7,3.7 L21.6,4.1 L20.6,3.9 L21.0,4.0 L20.5,4.1 L21.5,4.2 L20.0,4.4 L19.7,4.7 L18.8,4.9 Z M6.3,6.2 L6.0,6.2 L5.6,5.7 L5.4,5.8 L3.9,5.4 L3.3,5.7 L3.6,5.4 L1.7,6.3 L2.6,5.7 L1.8,5.8 L1.9,5.5 L1.6,5.6 L1.3,5.4 L2.0,4.9 L1.0,4.8 L2.1,4.7 L1.2,4.4 L2.6,4.0 L5.6,4.4 L6.6,4.1 L9.5,4.7 L9.5,4.4 L9.7,4.4 L10.9,4.4 L11.1,4.7 L11.5,4.4 L11.0,4.1 L11.3,3.9 L12.3,4.6 L12.7,4.3 L12.6,4.2 L13.2,4.3 L13.0,4.4 L13.2,4.6 L12.6,4.6 L12.8,4.7 L11.8,4.7 L12.4,4.9 L11.4,5.0 L11.9,5.2 L11.5,5.2 L11.3,5.7 L11.6,6.0 L13.1,6.3 L13.2,6.8 L13.5,6.8 L13.4,6.3 L13.9,6.1 L13.6,5.8 L13.7,5.2 L14.8,5.4 L14.6,5.6 L15.0,5.8 L14.9,5.9 L15.5,5.5 L16.1,6.3 L16.5,6.3 L16.1,6.5 L16.8,6.5 L16.2,6.9 L14.6,7.2 L14.8,7.2 L14.2,7.6 L15.4,7.1 L15.6,7.2 L15.2,7.3 L16.0,7.6 L15.4,7.9 L15.7,7.6 L15.2,7.7 L14.7,7.9 L14.8,8.2 L14.2,8.2 L13.9,8.8 L14.0,8.4 L13.8,8.5 L14.0,9.0 L13.2,9.6 L13.3,10.5 L13.0,9.9 L12.5,9.7 L11.9,9.7 L12.0,9.9 L11.3,9.8 L10.9,10.1 L11.1,11.4 L11.8,11.4 L11.9,11.0 L12.4,11.0 L12.1,11.8 L12.9,11.9 L12.8,12.4 L13.1,12.7 L13.4,12.8 L13.2,13.0 L12.6,12.6 L12.3,12.1 L10.1,11.4 L8.5,9.5 L9.2,10.7 L8.9,10.6 L8.1,9.3 L7.2,8.5 L7.3,7.5 L7.1,7.2 L7.4,7.3 L7.1,6.9 L6.7,6.8 L6.8,6.7 L6.3,6.4 L6.3,6.2 Z M13.7,12.9 L13.8,12.9 L14.5,12.3 L14.5,12.7 L14.8,12.3 L15.0,12.5 L15.9,12.5 L15.8,12.6 L16.4,13.1 L17.0,13.2 L16.9,13.7 L17.4,13.4 L17.6,13.8 L17.2,14.2 L17.5,14.1 L17.6,14.4 L18.0,14.1 L18.3,14.2 L18.3,14.5 L19.0,14.4 L19.7,14.8 L18.8,17.1 L17.8,17.6 L17.8,18.0 L17.0,18.9 L16.5,18.8 L16.6,19.2 L15.8,19.4 L15.8,19.7 L15.5,19.7 L15.7,20.0 L15.1,20.5 L15.4,20.7 L14.9,21.0 L15.0,21.4 L14.9,21.4 L15.5,21.7 L14.5,21.6 L14.9,21.6 L14.7,21.5 L14.8,21.4 L14.3,21.5 L14.6,21.4 L14.3,21.4 L14.4,21.3 L14.1,21.0 L14.3,20.7 L14.0,20.6 L14.4,20.2 L14.3,19.2 L14.8,17.0 L14.7,16.6 L13.9,16.1 L13.2,14.8 L13.4,14.4 L13.2,14.1 L13.8,13.5 L13.7,12.9 Z M17.2,7.3 L16.3,7.3 L16.8,6.8 L16.6,7.0 L17.1,7.1 L17.2,7.3 Z M12.7,4.0 L12.6,3.8 L12.8,3.8 L12.6,3.7 L13.2,3.7 L13.2,3.9 L14.0,3.8 L13.9,3.9 L15.0,4.1 L14.7,4.2 L15.1,4.1 L14.8,4.2 L16.0,4.6 L15.7,4.9 L15.4,4.8 L15.6,4.7 L14.9,4.7 L15.5,5.0 L15.5,5.2 L14.9,5.1 L15.3,5.3 L13.6,4.9 L14.4,4.6 L13.5,4.1 L12.6,4.2 L11.9,3.9 L12.7,3.6 L12.4,3.8 L12.7,4.0 Z M15.9,2.5 L13.6,2.9 L14.1,2.9 L13.5,2.9 L14.1,3.0 L13.1,3.1 L13.7,3.2 L13.2,3.3 L12.0,3.3 L13.0,3.0 L12.4,3.0 L13.2,2.9 L12.5,2.7 L13.3,2.8 L12.9,2.7 L13.8,2.6 L11.7,2.5 L15.9,2.5 Z M13.3,3.5 L11.8,3.5 L11.0,3.2 L13.3,3.5 Z M11.1,2.8 L11.5,2.6 L12.7,2.9 L11.7,3.0 L11.4,2.9 L11.9,2.9 L11.1,2.8 Z M11.1,3.8 L10.7,4.0 L10.2,3.8 L10.9,3.6 L11.1,3.8 Z M10.4,4.2 L8.7,4.4 L8.1,4.2 L9.0,4.1 L7.9,3.9 L8.5,3.7 L9.5,3.9 L9.6,3.7 L10.4,4.2 Z M8.4,3.7 L7.4,4.0 L6.9,3.9 L7.1,3.6 L8.4,3.7 Z"##,
+        "Europa" => r##"M11.5,13.3 L11.4,12.9 L11.9,12.9 L11.9,12.7 L11.7,12.6 L12.6,12.3 L12.5,12.1 L12.6,12.1 L12.5,12.1 L12.7,12.0 L12.6,12.2 L12.9,12.3 L13.3,12.2 L13.3,12.0 L13.5,12.0 L13.4,11.9 L13.8,11.9 L13.3,11.8 L13.3,11.7 L13.6,11.6 L13.4,11.5 L13.1,11.7 L13.2,11.9 L13.0,12.0 L13.0,12.1 L12.8,12.2 L12.7,11.9 L12.5,12.0 L12.3,12.0 L12.4,11.8 L12.3,11.8 L12.5,11.8 L12.3,11.7 L12.7,11.7 L12.6,11.6 L13.1,11.3 L13.5,11.2 L14.5,11.4 L14.4,11.5 L13.9,11.4 L14.3,11.6 L14.2,11.6 L14.7,11.5 L14.6,11.3 L14.8,11.4 L14.7,11.4 L14.8,11.5 L15.3,11.3 L15.6,11.4 L15.7,11.3 L16.2,11.4 L16.1,11.2 L16.4,11.1 L16.5,11.4 L16.2,11.5 L16.4,11.5 L16.6,11.3 L16.8,11.4 L16.5,11.3 L16.5,11.2 L16.6,11.1 L16.7,11.2 L16.8,11.2 L16.6,11.1 L17.1,11.2 L17.1,11.3 L17.1,11.2 L16.9,11.0 L17.3,11.1 L17.4,11.0 L17.2,11.0 L17.3,11.0 L18.1,10.9 L18.4,10.8 L19.0,10.9 L18.4,11.1 L19.6,11.0 L19.9,11.1 L19.8,11.1 L20.0,11.2 L20.6,11.2 L20.6,11.1 L21.7,11.2 L21.8,11.4 L22.4,11.3 L22.4,11.3 L23.0,11.3 L23.0,11.6 L22.7,11.6 L22.8,11.6 L23.0,11.7 L22.0,11.9 L21.9,12.0 L22.0,12.1 L21.6,12.4 L21.6,12.0 L22.1,11.7 L21.8,11.8 L21.8,11.8 L21.6,11.8 L21.5,11.9 L20.6,12.0 L20.3,12.2 L20.6,12.3 L20.6,12.6 L20.1,12.9 L20.0,12.9 L20.2,12.6 L20.0,12.6 L19.6,12.3 L19.3,12.3 L19.2,12.5 L18.6,12.5 L18.0,12.4 L17.9,12.5 L17.6,12.4 L17.3,12.5 L16.9,12.4 L16.7,12.2 L16.5,12.3 L16.2,12.2 L15.7,12.2 L15.8,12.3 L15.7,12.4 L15.8,12.4 L15.1,12.4 L14.9,12.5 L14.8,12.6 L15.0,12.7 L14.9,12.8 L14.9,13.0 L14.2,12.8 L14.4,12.7 L14.2,12.7 L14.2,12.8 L14.1,12.8 L13.9,12.7 L13.7,13.0 L13.4,13.1 L13.4,13.3 L13.2,13.0 L12.8,12.7 L12.8,12.8 L13.1,13.1 L13.0,13.1 L13.0,13.2 L13.0,13.1 L12.5,12.8 L12.2,12.9 L11.9,13.3 L11.5,13.3 Z M11.2,11.6 L10.9,11.7 L10.5,11.5 L11.2,11.6 Z M1.0,11.3 L1.6,11.5 L1.4,11.6 L1.1,11.5 L1.0,11.6 L1.0,11.3 Z M11.8,12.4 L11.7,12.4 L11.8,12.3 L11.7,12.1 L11.6,12.2 L11.7,12.0 L11.9,12.0 L11.8,12.1 L12.1,12.3 L12.1,12.4 L11.7,12.5 L11.8,12.4 Z M13.0,10.9 L12.9,10.8 L13.0,10.8 L12.8,10.8 L13.1,10.8 L12.7,10.7 L13.3,10.7 L13.0,10.9 Z M20.7,12.2 L20.8,12.6 L20.8,12.5 L20.8,12.7 L20.7,12.7 L20.7,12.2 Z"##,
+        "Africa" => r##"M1.5,7.9 L2.0,6.9 L1.7,5.7 L2.4,4.4 L5.0,1.5 L9.8,1.0 L10.2,1.1 L10.0,2.1 L12.6,3.2 L13.5,2.3 L17.3,2.8 L17.3,3.9 L16.7,3.4 L18.9,7.8 L20.0,8.6 L20.1,9.5 L21.5,9.9 L21.8,9.0 L22.5,8.8 L22.5,9.2 L18.8,13.8 L19.3,16.9 L17.4,18.4 L17.6,19.8 L15.3,22.5 L12.9,23.0 L12.4,22.8 L10.4,17.9 L11.1,15.7 L10.9,14.2 L9.5,12.6 L9.8,11.1 L8.6,11.1 L8.0,10.4 L4.5,11.1 L1.5,7.9 Z M20.4,17.3 L21.5,16.9 L21.9,16.0 L22.2,17.1 L20.7,20.2 L20.0,19.2 L20.4,17.3 Z"##,
+        "Asia" => r##"M23.0,8.3 L21.9,8.5 L22.3,7.9 L23.0,8.3 Z M20.3,10.0 L21.7,9.4 L22.2,8.6 L22.0,9.8 L20.3,10.0 Z M22.1,17.9 L21.6,17.3 L20.8,16.8 L20.6,17.0 L20.5,16.8 L20.8,16.7 L20.3,16.5 L20.8,16.4 L21.1,16.9 L21.6,16.5 L22.1,16.7 L22.1,17.9 Z M4.2,13.9 L4.0,13.1 L2.5,11.1 L2.8,9.5 L1.2,9.5 L1.0,8.9 L2.3,8.5 L3.6,8.7 L3.9,8.6 L3.7,8.2 L5.1,8.6 L5.5,8.9 L5.2,9.3 L6.1,9.5 L5.9,8.8 L6.3,8.7 L5.4,8.1 L6.0,7.7 L5.1,7.7 L4.8,7.1 L5.5,6.7 L7.5,6.9 L7.2,6.7 L7.6,6.5 L7.4,6.3 L8.9,6.1 L9.7,6.4 L10.3,6.2 L10.9,6.9 L12.3,7.2 L13.2,6.9 L14.1,7.1 L14.4,6.7 L16.2,7.2 L17.9,7.1 L18.3,6.6 L18.9,6.4 L20.3,7.5 L21.0,7.4 L19.6,9.0 L19.9,9.8 L19.5,10.0 L19.5,9.3 L19.1,9.2 L19.1,8.9 L18.5,9.1 L18.6,8.7 L17.8,9.1 L18.1,9.4 L18.8,9.4 L18.1,9.8 L18.6,10.4 L18.2,10.3 L18.6,10.6 L18.3,10.7 L18.6,10.9 L17.6,12.0 L17.1,12.0 L16.5,12.5 L16.3,12.3 L15.8,12.4 L15.6,12.8 L16.2,13.5 L16.2,14.2 L15.5,14.7 L15.5,14.4 L14.6,13.8 L14.4,14.6 L15.4,16.0 L14.8,15.7 L14.3,14.7 L14.2,13.2 L13.5,13.3 L13.5,12.7 L12.9,11.9 L11.0,13.4 L10.8,14.6 L10.4,14.8 L9.7,13.3 L9.6,12.2 L9.2,12.5 L8.9,12.2 L9.2,12.0 L8.4,11.5 L6.1,11.3 L5.2,10.6 L5.0,10.9 L5.6,11.8 L6.6,11.4 L7.2,12.1 L6.8,12.8 L4.2,13.9 Z M17.8,15.5 L18.1,16.1 L17.5,16.9 L16.5,16.8 L16.3,15.9 L16.7,16.0 L17.7,15.0 L18.1,15.3 L17.8,15.5 Z M15.7,16.8 L15.6,17.3 L15.0,17.0 L13.7,15.2 L15.7,16.8 Z"##,
+        "Oceania" => r##"M21.3,20.0 L20.1,19.8 L22.5,17.8 L23.0,18.1 L21.3,20.0 Z M2.5,15.8 L1.4,15.6 L1.0,11.0 L3.6,10.1 L5.4,8.1 L6.7,8.6 L7.6,7.1 L9.2,7.4 L8.8,8.5 L10.7,9.5 L11.4,6.9 L12.8,9.9 L15.3,12.5 L15.3,14.4 L14.1,16.7 L12.8,17.3 L11.0,17.0 L9.8,15.5 L9.3,15.9 L9.7,14.9 L9.0,15.8 L8.2,14.7 L2.5,15.8 Z M10.9,4.0 L13.2,5.2 L14.4,6.9 L12.1,5.8 L10.8,6.4 L10.9,4.0 Z"##,
         _ => "",
     };
     format!("<svg class=\"{}\" viewBox=\"0 0 24 24\" fill='black'><path d=\"{}\"/></svg>", class, d)
@@ -1110,6 +1111,8 @@ fn App() -> Element {
     let mut mostrar_estrella: Signal<bool> = use_signal(|| false);
     let mut cameo_visible: Signal<Vec<CameoVisible>> = use_signal(Vec::new);
     let mut triple_visible: Signal<Vec<TripleVisible>> = use_signal(Vec::new);
+    let mut pares_gen: Signal<u64> = use_signal(|| 0);
+    let mut ternas_gen: Signal<u64> = use_signal(|| 0);
     let mut estrella_cerrada: Signal<bool> = use_signal(estrella_cerrada_guardada);
     let mut opciones: Signal<AppOptions> = use_signal(cargar_opciones);
     let mut guardados: Signal<Vec<SavedDocView>> = use_signal(cargar_guardados);
@@ -1180,18 +1183,22 @@ fn App() -> Element {
         "add_favorite"
     };
     let escenario_nota = txt(&format!("scenario_note_{}", escenario()), lang_ui);
-    let sugerencias: Vec<(String, String)> = if online_resultados().is_empty()
-        && !online_cargando()
-        && !online_error_red()
-        && query().trim().len() >= 4
-    {
-        let q = query();
-        let mut v = core::sugerir_cas(&q, 4);
-        v.extend(core::sugerir_nombres(&q, 4));
-        v
-    } else {
-        Vec::new()
-    };
+    // Solo se recalcula cuando cambian las señales que realmente afectan
+    // a las sugerencias, no en cada re-render del comparador o la ficha.
+    let sugerencias = use_memo(move || {
+        if online_resultados().is_empty()
+            && !online_cargando()
+            && !online_error_red()
+            && query().trim().len() >= 4
+        {
+            let q = query();
+            let mut v = core::sugerir_cas(&q, 4);
+            v.extend(core::sugerir_nombres(&q, 4));
+            v
+        } else {
+            Vec::new()
+        }
+    });
     let limites = ficha_activa
         .clone()
         .and_then(|s| core::niosh_limit_for_cas(&s.cas).cloned());
@@ -1207,6 +1214,7 @@ fn App() -> Element {
 
     let mut buscar_pubchem = move |texto: String, lang: String| {
         if texto.trim().len() < 2 || !core::es_consulta_valida(&texto) {
+            busqueda_id += 1; // cancela cualquier petición en vuelo
             online_resultados.set(Vec::new());
             online_error_red.set(false);
             online_cargando.set(false);
@@ -1395,7 +1403,14 @@ fn App() -> Element {
     // efectivo. «auto» se resuelve con la hora local de la zona horaria.
     // Traduce el análisis de compatibilidad al idioma elegido por el usuario.
     use_effect(move || {
-        let lang = output_lang();
+        let sel = output_lang();
+        let pais_lang = selected_id()
+            .and_then(|id| core::country_by_id(&id))
+            .map(|c| if c.idioma == "en" { "en" } else { "es" })
+            .unwrap_or("es");
+        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        pares_gen += 1;
+        let generacion = pares_gen();
         let items = multi_ids();
         let clave = opciones().deepl_key.clone();
         let pro = opciones().deepl_pro;
@@ -1409,15 +1424,23 @@ fn App() -> Element {
                 },
             );
             let mut salida = Vec::new();
-            for i in 0..items.len() {
-                for j in (i + 1)..items.len() {
-                    if let Some(a) = core::cameo_analyze(&items[i].2, &items[j].2) {
+            let mut vistos_cas = std::collections::HashSet::new();
+            let unicos: Vec<_> = items
+                .iter()
+                .filter(|item| {
+                    let cas = item.2.trim().to_lowercase();
+                    !cas.is_empty() && vistos_cas.insert(cas)
+                })
+                .collect();
+            for i in 0..unicos.len() {
+                for j in (i + 1)..unicos.len() {
+                    if let Some(a) = core::cameo_analyze(&unicos[i].2, &unicos[j].2) {
                         let mut peligros = Vec::new();
                         for x in &a.peligros { peligros.push(traducir_texto(&traductor, &lang, x.clone()).await); }
                         let mut gases = Vec::new();
                         for x in &a.gases { gases.push(traducir_texto(&traductor, &lang, x.clone()).await); }
                         salida.push(CameoVisible {
-                            na: items[i].1.clone(), nb: items[j].1.clone(),
+                            na: unicos[i].1.clone(), nb: unicos[j].1.clone(),
                             etiqueta: traducir_texto(&traductor, &lang, a.etiqueta.clone()).await,
                             compatibilidad: a.compatibilidad.clone(),
                             nivel: a.nivel.clone(),
@@ -1428,6 +1451,7 @@ fn App() -> Element {
                     }
                 }
             }
+            if generacion != pares_gen() { return; }
             cameo_visible.set(salida);
         });
     });
@@ -1435,7 +1459,13 @@ fn App() -> Element {
     // Resumen de ternas: agrega los TRES pares CAMEO reales sin inventar química.
     use_effect(move || {
         let sel = output_lang();
-        let lang = sustancias_i18n::idioma_efectivo(&sel, lang);
+        let pais_lang = selected_id()
+            .and_then(|id| core::country_by_id(&id))
+            .map(|c| if c.idioma == "en" { "en" } else { "es" })
+            .unwrap_or("es");
+        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        ternas_gen += 1;
+        let generacion = ternas_gen();
         let items = multi_ids();
         let clave = opciones().deepl_key.clone();
         let pro = opciones().deepl_pro;
@@ -1450,7 +1480,7 @@ fn App() -> Element {
             })
             .collect();
 
-        let mut candidatas: Vec<(u8, usize, core::TripleAnalysis)> = Vec::new();
+        let mut candidatas: Vec<(u8, (usize, usize, usize), core::TripleAnalysis)> = Vec::new();
         'ternas: for i in 0..unicos.len() {
             for j in (i + 1)..unicos.len() {
                 for k in (j + 1)..unicos.len() {
@@ -1462,7 +1492,7 @@ fn App() -> Element {
                         [unicos[i].2.as_str(), unicos[j].2.as_str(), unicos[k].2.as_str()],
                         lang,
                     ) {
-                        candidatas.push((triple_prioridad(&t), i * 10000 + j * 100 + k, t));
+                        candidatas.push((triple_prioridad(&t), (i, j, k), t));
                     }
                 }
             }
@@ -1505,6 +1535,7 @@ fn App() -> Element {
                     revisado: t.revisado,
                 });
             }
+            if generacion != ternas_gen() { return; }
             triple_visible.set(salida);
         });
     });
@@ -1547,24 +1578,32 @@ fn App() -> Element {
                 if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='k'){
                   e.preventDefault();var el=document.getElementById('buscador-principal');
                   if(el){el.focus();el.select();}
+                } else if(e.key==='Escape'){
+                  var boton=document.querySelector('.overlay .cerrar');
+                  if(boton){boton.click();}
                 }
               });})()"#,
         );
     });
 
-    let continentes = vec![
-        "{txt(\"continent_international\", lang_ui)}", "{txt(\"continent_america\", lang_ui)}", "{txt(\"continent_europe\", lang_ui)}", "{txt(\"continent_africa\", lang_ui)}", "{txt(\"continent_asia\", lang_ui)}", "{txt(\"continent_oceania\", lang_ui)}",
+    let continentes = [
+        ("Marco internacional", txt("continent_international", lang_ui)),
+        ("America", txt("continent_america", lang_ui)),
+        ("Europa", txt("continent_europe", lang_ui)),
+        ("Africa", txt("continent_africa", lang_ui)),
+        ("Asia", txt("continent_asia", lang_ui)),
+        ("Oceania", txt("continent_oceania", lang_ui)),
     ];
     let rsx_countries = |_modal: bool| -> Element {
         rsx! {
-            for cont in continentes.iter() {
+            for (clave, etiqueta) in continentes.iter() {
                 details { class: "continente-carpeta",
                     summary {
                         class: "continente-titulo",
                         tabindex: "0",
-                        aria_expanded: if abiertos().contains(*cont) { "true" } else { "false" },
+                        aria_expanded: if abiertos().contains(*clave) { "true" } else { "false" },
                         onclick: {
-                            let continente = cont.to_string();
+                            let continente = clave.to_string();
                             move |_| {
                                 let mut actuales = abiertos();
                                 if !actuales.remove(&continente) {
@@ -1573,12 +1612,12 @@ fn App() -> Element {
                                 abiertos.set(actuales);
                             }
                         },
-                        span { class: "continente-icono", dangerous_inner_html: "{continent_svg(*cont, \"continente-silueta\")}" }
-                        span { "{cont}" }
-                        span { class: "badge badge-suave", "{countries.iter().filter(|c| c.continente.as_str() == *cont).count()}" }
+                        span { class: "continente-icono", dangerous_inner_html: "{continent_svg(*clave, \"continente-silueta\")}" }
+                        span { "{etiqueta}" }
+                        span { class: "badge badge-suave", "{countries.iter().filter(|c| c.continente.as_str() == *clave).count()}" }
                     }
                     div { class: "paises-carpeta",
-                        for c in countries.iter().filter(|c| c.continente.as_str() == *cont) {
+                        for c in countries.iter().filter(|c| c.continente.as_str() == *clave) {
                             button {
                                 class: "pais-boton",
                                 onclick: {
@@ -1591,6 +1630,9 @@ fn App() -> Element {
                                         filter.set("todos".to_string());
                                         boe_resultados.set(Vec::new());
                                         online_resultados.set(Vec::new());
+                                        online_cargando.set(false);
+                                        online_error_red.set(false);
+                                        busqueda_id += 1;
                                         online_ficha.set(None);
                                         multi_ids.set(Vec::new());
                                     }
@@ -1788,7 +1830,9 @@ fn App() -> Element {
             details {
                 class: "panel panel-legal",
                 id: "panel-legal",
+                open: legal_abierto(),
                 summary {
+                    aria_expanded: if legal_abierto() { "true" } else { "false" },
                     onclick: move |_| legal_abierto.set(!legal_abierto()),
                     span { class: "panel-icono", dangerous_inner_html: "{icon(\"book\", \"ico ico-lg\")}" }
                     span { "{txt(\"legal_details_summary\", lang_ui)}" }
@@ -1931,7 +1975,7 @@ fn App() -> Element {
                             h4 { "{s.titulo}" }
                             div { class: "norma-meta",
                                 span { class: "badge", "{core::topic_label(&s.tema)}" }
-                                span { class: "badge badge-suave", "{txt(\"continent_international\", lang_ui)}" }
+                                span { class: "badge badge-suave", "Marco internacional" }
                                 span {
                                     class: if core::is_verified(&s.verificacion) { "badge badge-ok" } else { "badge badge-warn" },
                                     "{core::verification_label(&s.verificacion)}"
@@ -2135,10 +2179,10 @@ fn App() -> Element {
                             p { class: "vacio", "{txt(\"invalid_query_hint\", lang_ui)}" }
                         } else {
                             p { class: "vacio", "{txt(\"no_substances_hint\", lang_ui)}" }
-                            if !sugerencias.is_empty() {
+                            if !sugerencias().is_empty() {
                                 div { class: "multi-chips",
                                     strong { "{txt(\"suggestions_title\", lang_ui)}" }
-                                    for (valor, etiqueta) in sugerencias.iter() {
+                                    for (valor, etiqueta) in sugerencias().iter() {
                                         button {
                                             class: "multi-chip",
                                             onclick: {

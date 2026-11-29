@@ -1090,10 +1090,10 @@ pub fn tema_por_hora(hora: u32) -> &'static str {
     if (7..19).contains(&hora) { "light" } else { "dark" }
 }
 
-/// Carga y devuelve todos los países disponibles (datos cacheados).
-pub fn countries() -> Vec<Country> {
+/// Devuelve todos los países disponibles sin clonar la lista en cada render.
+pub fn countries() -> &'static [Country] {
     static CACHE: OnceLock<CountriesDb> = OnceLock::new();
-    CACHE.get_or_init(|| parse(COUNTRIES_JSON)).paises.clone()
+    &CACHE.get_or_init(|| parse(COUNTRIES_JSON)).paises
 }
 
 #[derive(Debug, Deserialize)]
