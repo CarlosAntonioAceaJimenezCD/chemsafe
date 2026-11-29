@@ -1316,7 +1316,11 @@ pub fn localized_name(synonyms: &[String], lang: &str) -> Option<String> {
         {
             // Quitar la etiqueta entre corchetes para mostrar solo el nombre.
             return found.map(|s| {
-                let pos = s.to_lowercase().find(marca)?;
+                let pos = (0..=s.len().saturating_sub(marca.len())).find(|&i| {
+                    s.is_char_boundary(i)
+                        && s.is_char_boundary(i + marca.len())
+                        && s[i..i + marca.len()].eq_ignore_ascii_case(marca)
+                })?;
                 let mut limpio = s.clone();
                 limpio.replace_range(pos..pos + marca.len(), "");
                 Some(limpio.trim().to_string())
@@ -1441,7 +1445,7 @@ pub fn substance_from_pubchem(p: &PubChemCompound) -> Substance {
         pdf_nombre: String::new(),
         palabra_advertencia: "Consultar FDS".to_string(),
         secciones,
-        completa: true,
+        completa: false,
     }
 }
 

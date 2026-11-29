@@ -505,7 +505,8 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
   .panel{padding:var(--sp-4)}
   .prop-grid{grid-template-columns:1fr}.legal-lista{max-height:none}
   .buscador{padding:14px}
-  input,select,textarea{font-size:16px}
+  .buscador input,.multi input,.idioma-busqueda select,.opcion input,.opcion select,
+  .formulario input,.formulario textarea{font-size:16px!important}
   .panel-cabecera{flex-wrap:wrap}
   .boton-copiar,.fds-index a{min-height:44px;min-width:44px}
   .resultado,.chip,.boton{padding:11px 14px;font-size:var(--step-0);min-height:44px}
@@ -1152,7 +1153,7 @@ fn App() -> Element {
     let mut boe_id: Signal<u64> = use_signal(|| 0);
     let mut output_lang: Signal<String> = use_signal(|| "es".to_string());
     let mut theme: Signal<String> = use_signal(|| "auto".to_string());
-    let tema_tocador: Signal<bool> = use_signal(|| false);
+    let mut tema_tocador: Signal<bool> = use_signal(|| false);
     let mut feedback_tipo: Signal<String> = use_signal(|| "Sugerencia".to_string());
     let mut feedback_titulo: Signal<String> = use_signal(String::new);
     let mut feedback_texto: Signal<String> = use_signal(String::new);
@@ -1162,6 +1163,7 @@ fn App() -> Element {
     let mut cameo_visible: Signal<Vec<CameoVisible>> = use_signal(Vec::new);
     let mut triple_visible: Signal<Vec<TripleVisible>> = use_signal(Vec::new);
     let mut ficha_gen: Signal<u64> = use_signal(|| 0);
+    let mut vista_gen: Signal<u64> = use_signal(|| 0);
     let mut pares_gen: Signal<u64> = use_signal(|| 0);
     let mut ternas_gen: Signal<u64> = use_signal(|| 0);
     let mut estrella_cerrada: Signal<bool> = use_signal(estrella_cerrada_guardada);
@@ -1533,7 +1535,9 @@ fn App() -> Element {
 
     // La ficha se re-localiza cuando cambia el idioma o se carga una vista nueva.
     use_effect(move || {
-        let lang = lang_ui;
+        let sel = output_lang();
+        let pais_lang = core::country_language(&selected_id().unwrap_or_default());
+        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
         let Some(cruda) = ficha_cruda() else { return; };
         ficha_gen += 1;
         let generacion = ficha_gen();
@@ -1650,11 +1654,14 @@ fn App() -> Element {
     // Aplica tamaño de texto, contraste y movimiento a todas las plataformas.
     use_effect(move || {
         let o = opciones();
+        let sel = output_lang();
+        let pais_lang = core::country_language(&selected_id().unwrap_or_default());
+        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
         let contraste = if o.high_contrast { "high" } else { "normal" };
         let movimiento = if o.reduce_motion { "reduce" } else { "auto" };
         dioxus::document::eval(&format!(
             "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};d.lang={:?};var m=document.querySelector('meta[name=viewport]');if(m){{m.content='width=device-width, initial-scale=1, viewport-fit=cover';}}",
-            o.font_scale, contraste, movimiento, lang_ui
+            o.font_scale, contraste, movimiento, lang
         ));
     });
 
@@ -1726,6 +1733,7 @@ fn App() -> Element {
                                         busqueda_id += 1;
                                         online_ficha.set(None);
                                         ficha_gen += 1;
+                                        vista_gen += 1;
                                         multi_ids.set(Vec::new());
                                     }
                                 },
@@ -1895,6 +1903,7 @@ fn App() -> Element {
                             _ => "auto",
                         };
                         let efectivo = tema_efectivo(nuevo);
+                        tema_tocador.set(true);
                         theme.set(nuevo.to_string());
                         dioxus::document::eval(&format!(
                             "try{{document.documentElement.dataset.theme={:?};localStorage.setItem('sustancias-theme',{:?});}}catch(e){{}}",
@@ -2277,6 +2286,7 @@ fn App() -> Element {
                                     move |_| {
                                         online_ficha.set(None);
                                         ficha_gen += 1;
+                                        vista_gen += 1;
                                         selected_substance.set(Some(id.clone()));
                                     }
                                 },
@@ -2364,8 +2374,8 @@ fn App() -> Element {
                                             move |_| {
                                                 let c = compuesto.clone();
                                                 let g = {
-                                                    ficha_gen += 1;
-                                                    ficha_gen()
+                                                    vista_gen += 1;
+                                                    vista_gen()
                                                 };
                                                 let parcial = core::substance_from_pubchem(&c);
                                                 ficha_cruda.set(Some(parcial.clone()));
@@ -2376,7 +2386,7 @@ fn App() -> Element {
                                                         c.cid
                                                     );
                                                     if let Ok(view) = http_get_json(&url).await {
-                                                        if g != ficha_gen() { return; }
+                                                        if g != vista_gen() { return; }
                                                         ficha_cruda.set(Some(
                                                             core::substance_from_pubchem_view(&c, &view, l),
                                                         ));
