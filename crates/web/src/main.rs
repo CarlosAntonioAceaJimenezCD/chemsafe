@@ -1226,10 +1226,6 @@ fn App() -> Element {
             online_cargando.set(false);
             return;
         }
-        busquedas += 1;
-        if busquedas() >= 10 && !estrella_cerrada() {
-            mostrar_estrella.set(true);
-        }
         let id = {
             busqueda_id += 1;
             busqueda_id()
@@ -2116,6 +2112,10 @@ fn App() -> Element {
                         onchange: move |e| {
                             let termino = e.value().trim().to_string();
                             if termino.is_empty() { return; }
+                            busquedas += 1;
+                            if busquedas() >= 10 && !estrella_cerrada() {
+                                mostrar_estrella.set(true);
+                            }
                             let mut o = opciones();
                             if !o.recent_searches.iter().any(|x| x == &termino) {
                                 o.recent_searches.insert(0, termino);
@@ -2137,6 +2137,10 @@ fn App() -> Element {
                                     onclick: {
                                         let q = q.clone();
                                         move |_| {
+                                            busquedas += 1;
+                                            if busquedas() >= 10 && !estrella_cerrada() {
+                                                mostrar_estrella.set(true);
+                                            }
                                             query.set(q.clone());
                                             buscar_pubchem(q.clone(), if output_lang() == "auto" { lang.to_string() } else { output_lang() });
                                         }
@@ -2153,6 +2157,10 @@ fn App() -> Element {
                                     onclick: {
                                         let fav = fav.clone();
                                         move |_| {
+                                            busquedas += 1;
+                                            if busquedas() >= 10 && !estrella_cerrada() {
+                                                mostrar_estrella.set(true);
+                                            }
                                             query.set(fav.clone());
                                             buscar_pubchem(fav.clone(), if output_lang() == "auto" { lang.to_string() } else { output_lang() });
                                         }
@@ -2216,6 +2224,10 @@ fn App() -> Element {
                                             onclick: {
                                                 let v = valor.clone();
                                                 move |_| {
+                                                    busquedas += 1;
+                                                    if busquedas() >= 10 && !estrella_cerrada() {
+                                                        mostrar_estrella.set(true);
+                                                    }
                                                     query.set(v.clone());
                                                     buscar_pubchem(v.clone(), if output_lang() == "auto" { lang.to_string() } else { output_lang() });
                                                 }
@@ -2330,6 +2342,7 @@ fn App() -> Element {
                             class: "boton",
                             onclick: move |_| {
                                 let texto = multi_input().trim().to_lowercase();
+                                if texto.is_empty() { return; }
                                 let encontrado = online_resultados()
                                     .into_iter()
                                     .find(|p| p.title.to_lowercase().contains(&texto));
