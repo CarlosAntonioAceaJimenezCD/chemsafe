@@ -246,13 +246,13 @@ Al seleccionar **Cuba**, cada norma ofrece **«Leer norma íntegra»** (texto ex
 
 ## Seguridad
 
-- **Auditoría automática (informativa):** el workflow ejecuta `cargo audit` en cada `push`, pero el job es `continue-on-error: true` y varios avisos transitivos están documentados como ignorados, así que **no bloquea el despliegue**. No afirmar lo contrario hasta que la lista de ignores esté vacía.
+- **Auditoría automática:** el workflow ejecuta `cargo audit` en cada `push` y **bloquea el despliegue** si aparece un aviso nuevo. Los avisos transitivos aceptados están documentados e ignorados explícitamente con su motivo.
 - **CSP:** el workflow inyecta una *Content-Security-Policy* en `index.html` y `404.html`. GitHub Pages no permite cabeceras HTTP propias, pero la meta tag restringe scripts, estilos, imágenes y destinos de red a los dominios necesarios (PubChem, Google Translate, BOE, CAS Common Chemistry y DeepL).
 - **Validación de entrada:** se rechazan búsquedas formadas solo por emoji, puntuación o dígitos sueltos, que generaban resultados aleatorios en PubChem.
 - **Errores de red diferenciados:** un fallo de conexión se distingue de «sin resultados» y se indica al usuario.
 - **Sin `unsafe`:** no hay bloques `unsafe` en el workspace.
 
-- **Avisos transitivos aceptados:** `cargo audit` informa 5 avisos de severidad *warning* en dependencias transitivas de Dioxus/WebKit que no se pueden actualizar desde este repositorio. El CI los ignora explícitamente, con los IDs registrados:
+- **Avisos transitivos aceptados:** `cargo audit` informa 18 avisos en dependencias transitivas de Dioxus/WebKit que no se pueden actualizar desde este repositorio. El CI los ignora explícitamente, con los IDs registrados y fecha de revisión 2026-11-29:
 
 | ID | Crate | Motivo |
 |---|---|---|
@@ -262,7 +262,9 @@ Al seleccionar **Cuba**, cada norma ofrece **«Leer norma íntegra»** (texto ex
 | RUSTSEC-2024-0429 | `glib` | Requiere `>=0.20` (lo fija el backend WebKitGTK) |
 | RUSTSEC-2026-0097 | `rand` | Requiere `>=0.8.6` (dependencia transitiva) |
 | RUSTSEC-2026-0543 | `chrono` | No mantenido, sin versión corregida; solo se usa para leer la hora local |
-| RUSTSEC-2026-0592 | `url` | Stack overflow en `Url::origin()` con URLs `blob:` anidadas; la app no construye ese tipo de URL |
+| RUSTSEC-2025-0007 | `ring` | No mantenido; dependencia criptográfica vía rustls |
+| RUSTSEC-2020-0053 | `dirs` | No mantenido; se usa solo para resolver directorios |
+| RUSTSEC-2024-0411…0420 | `gtk`/`gdk`/`atk` y `-sys` | No mantenidos; fijados por el backend WebKitGTK (solo nativo) |
 
 Ninguno es explotable desde la interfaz web: afectan a macros en tiempo de compilación y al backend nativo de escritorio. Se revisarán al actualizar Dioxus. El HTML dinámico se limita a iconos y banderas controladas; los datos externos se renderizan como texto escapado.
 

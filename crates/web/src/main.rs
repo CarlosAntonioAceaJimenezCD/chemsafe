@@ -579,13 +579,43 @@ async fn descargar_nativo(
     opciones: AppOptions,
 ) -> Result<(), String> {
     let opciones = sustancias_storage::Options::from(&opciones);
-    let respuesta = reqwest::get(&url)
+    use futures_util::StreamExt;
+    use std::time::Duration;
+
+    let destino = reqwest::Url::parse(&url).map_err(|e| format!("URL no válida: {e}"))?;
+    if destino.scheme() != "https" || destino.password().is_some() {
+        return Err("Solo se permiten URL HTTPS sin credenciales".to_string());
+    }
+    let cliente = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(2))
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| format!("No se pudo crear el cliente: {e}"))?;
+    let respuesta = cliente
+        .get(destino)
+        .send()
         .await
         .map_err(|e| format!("Error de red: {e}"))?;
-    let bytes = respuesta
-        .bytes()
-        .await
-        .map_err(|e| format!("Error al leer el archivo: {e}"))?;
+    if !respuesta.status().is_success() {
+        return Err(format!("El servidor respondió HTTP {}", respuesta.status()));
+    }
+    const MAX_BYTES: usize = 50 * 1024 * 1024;
+    if respuesta.content_length().unwrap_or(0) as usize > MAX_BYTES {
+        return Err("El documento supera los 50 MB".to_string());
+    }
+    let mut bytes = Vec::new();
+    let mut stream = respuesta.bytes_stream();
+    while let Some(parte) = stream.next().await {
+        let parte = parte.map_err(|e| format!("Error al leer el archivo: {e}"))?;
+        if bytes.len() + parte.len() > MAX_BYTES {
+            return Err("El documento supera los 50 MB".to_string());
+        }
+        bytes.extend_from_slice(&parte);
+    }
+    if !bytes.starts_with(b"%PDF") {
+        return Err("El archivo descargado no es un PDF".to_string());
+    }
     let documento = sustancias_storage::SavedDocument {
         id: url,
         titulo,

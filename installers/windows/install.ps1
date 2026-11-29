@@ -8,7 +8,8 @@ $RepoUrl    = 'https://github.com/CarlosAntonioAceaJimenezCD/sustancias-peligros
 $AppName    = 'Sustancias Peligrosas'
 $ExeName    = 'sustancias-web.exe'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\SustanciasPeligrosas'
-$WorkDir    = Join-Path $env:TEMP 'sustancias-peligrosas-build'
+$Commit     = 'daba1a59062a474b4d29fa6565b9b1d09e0a33d2'
+$WorkDir    = Join-Path $env:TEMP ('sustancias-build-' + [guid]::NewGuid().ToString('N'))
 $StartMenu  = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 
 function Write-Step {
@@ -48,8 +49,15 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 # ---------------------------------------------------------------- Rust
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     Write-Step 'Instalando Rust (toolchain estable, perfil minimo)...'
-    $rustup = Join-Path $env:TEMP 'rustup-init.exe'
-    Invoke-WebRequest -Uri 'https://win.rustup.rs/x86_64' -OutFile $rustup
+    $rustup = Join-Path $env:TEMP ('rustup-init-' + [guid]::NewGuid().ToString('N') + '.exe')
+    $url = 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe'
+    Invoke-WebRequest -Uri "$url.sha256" -OutFile "$rustup.sha256"
+    $esperado = (Get-Content "$rustup.sha256" -Raw).Trim().Split(' ')[0]
+    Invoke-WebRequest -Uri $url -OutFile $rustup
+    $real = (Get-FileHash -Algorithm SHA256 $rustup).Hash.ToLowerInvariant()
+    if ($real -ne $esperado.ToLowerInvariant()) {
+        throw "Hash de rustup-init no coincide: esperado $esperado, obtenido $real"
+    }
     & $rustup -y --profile minimal --default-toolchain stable
     $env:Path += ";$env:USERPROFILE\.cargo\bin"
     Refresh-Path
@@ -80,14 +88,14 @@ Install-WithWinget 'Microsoft.WebView2Runtime'
 
 # ------------------------------------------------ Codigo fuente
 Write-Step 'Obteniendo el codigo fuente...'
-if (Test-Path (Join-Path $PSScriptRoot 'source\.git')) {
-    $SrcDir = Join-Path $PSScriptRoot 'source'
-    Write-Host "Usando copia local incluida en el instalador."
-} else {
-    if (Test-Path $WorkDir) { Remove-Item -Recurse -Force $WorkDir }
-    git clone --depth 1 $RepoUrl $WorkDir
-    $SrcDir = $WorkDir
+if (Test-Path $WorkDir) { throw "El directorio temporal ya existe: $WorkDir" }
+git clone --no-checkout $RepoUrl $WorkDir
+git -C $WorkDir checkout $Commit
+$obtenido = (git -C $WorkDir rev-parse HEAD).Trim()
+if ($obtenido -ne $Commit) {
+    throw "Commit obtenido ($obtenido) no coincide con el fijado ($Commit)"
 }
+$SrcDir = $WorkDir
 
 # ------------------------------------------------ Compilacion
 Write-Step 'Compilando la aplicacion (esto puede tardar varios minutos)...'
@@ -121,3 +129,7 @@ Copy-Item -Force (Join-Path $PSScriptRoot 'desinstalar.ps1') (Join-Path $Install
 Write-Host "`nINSTALACION COMPLETADA" -ForegroundColor Green
 Write-Host "Ejecutable: $(Join-Path $InstallDir $ExeName)"
 Write-Host "Acceso directo: $shortcutPath"
+
+# ------------------------------------------------ Limpieza
+Write-Step 'Limpiando el directorio temporal...'
+if (Test-Path $WorkDir) { Remove-Item -Recurse -Force $WorkDir }

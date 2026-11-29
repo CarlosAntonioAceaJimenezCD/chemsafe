@@ -18,9 +18,8 @@ jobs:
   audit:
     name: Auditoría de dependencias (RustSec)
     runs-on: ubuntu-latest
-    # Los avisos transitivos están documentados en README.md; no bloquean el
-    # despliegue mientras se corrigen aguas arriba en Dioxus/WebKit.
-    continue-on-error: true
+    # Los avisos transitivos aceptados están documentados en README.md con
+    # su motivo; cualquier aviso nuevo bloquea el despliegue.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,7 +36,18 @@ jobs:
             --ignore RUSTSEC-2024-0429 \
             --ignore RUSTSEC-2026-0097 \
             --ignore RUSTSEC-2026-0543 \
-            --ignore RUSTSEC-2026-0592
+            --ignore RUSTSEC-2025-0007 \
+            --ignore RUSTSEC-2020-0053 \
+            --ignore RUSTSEC-2024-0411 \
+            --ignore RUSTSEC-2024-0412 \
+            --ignore RUSTSEC-2024-0413 \
+            --ignore RUSTSEC-2024-0414 \
+            --ignore RUSTSEC-2024-0415 \
+            --ignore RUSTSEC-2024-0416 \
+            --ignore RUSTSEC-2024-0417 \
+            --ignore RUSTSEC-2024-0418 \
+            --ignore RUSTSEC-2024-0419 \
+            --ignore RUSTSEC-2024-0420
 
   build:
     runs-on: ubuntu-latest
@@ -88,7 +98,20 @@ jobs:
                   html = html.replace('<html>', '<html lang="es">', 1)
                   ruta.write_text(html, encoding='utf-8')
           (base / 'robots.txt').write_text(Path('scripts/robots.txt').read_text(encoding='utf-8'), encoding='utf-8')
-          print('CSP y robots.txt inyectados')
+          (base / 'framebuster.js').write_text(
+              "if(top!==self){top.location.replace(self.location.href);}\n", encoding='utf-8')
+          for nombre in ('index.html', '404.html'):
+              ruta = base / nombre
+              html = ruta.read_text(encoding='utf-8')
+              if 'framebuster.js' not in html:
+                  html = html.replace('<head>', '<head><script src="framebuster.js"></script>', 1)
+                  ruta.write_text(html, encoding='utf-8')
+          (base / 'sitemap.xml').write_text(
+              '<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+              '  <url><loc>https://carlosantonioaceajimenezcd.github.io/sustancias-peligrosas/</loc></url>\n'
+              '</urlset>\n', encoding='utf-8')
+          print('CSP, robots.txt, framebuster.js, sitemap.xml inyectados')
           PY
 
       - name: Guardar sitio para pruebas

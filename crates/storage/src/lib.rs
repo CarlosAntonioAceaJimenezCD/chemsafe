@@ -135,6 +135,19 @@ fn ensure_dirs() -> io::Result<()> {
     fs::create_dir_all(documents_dir())
 }
 
+/// Rechaza destinos que sean enlaces simbólicos (evita TOCTOU al escribir).
+fn rechazar_symlink(ruta: &Path) -> io::Result<()> {
+    if let Ok(metadatos) = fs::symlink_metadata(ruta) {
+        if metadatos.file_type().is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "la ruta de destino es un enlace simbólico",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Carga las opciones, con los valores por defecto si no existen o son inválidas.
 pub fn load_options() -> Options {
     fs::read_to_string(options_path())
@@ -146,20 +159,27 @@ pub fn load_options() -> Options {
 /// Guarda las opciones en el directorio de datos de la aplicación.
 pub fn save_options(options: &Options) -> io::Result<()> {
     ensure_dirs()?;
-    let datos = serde_json::to_string_pretty(options).unwrap_or_else(|_| "{}".to_string());
+    let mut copia = options.clone();
+    // Windows no dispone de permisos POSIX: no persistimos claves en claro.
+    #[cfg(windows)]
+    {
+        copia.deepl_key.clear();
+        copia.cas_api_key.clear();
+    }
+    let datos = serde_json::to_string_pretty(&copia).unwrap_or_else(|_| "{}".to_string());
     let destino = options_path();
+    rechazar_symlink(&destino)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        fs::OpenOptions::new()
+        let mut archivo = fs::OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(true)
             .mode(0o600)
-            .open(&destino)?
-            .write_all(datos.as_bytes())?;
+            .open(&destino)?;
         fs::set_permissions(&destino, fs::Permissions::from_mode(0o600))?;
-        Ok(())
+        archivo.write_all(datos.as_bytes())
     }
     #[cfg(not(unix))]
     {
@@ -177,6 +197,7 @@ pub fn list_documents() -> Vec<SavedDocument> {
 
 fn write_index(docs: &[SavedDocument]) -> io::Result<()> {
     ensure_dirs()?;
+    rechazar_symlink(&index_path())?;
     fs::write(
         index_path(),
         serde_json::to_string_pretty(docs).unwrap_or_else(|_| "[]".to_string()),
@@ -221,6 +242,7 @@ pub fn save_document(doc: &SavedDocument, bytes: &[u8]) -> io::Result<PathBuf> {
     ensure_dirs()?;
     let nombre = safe_filename(&doc.filename);
     let destino = documents_dir().join(&nombre);
+    rechazar_symlink(&destino)?;
     fs::write(&destino, bytes)?;
 
     let mut docs = list_documents();
@@ -234,6 +256,7 @@ pub fn save_document(doc: &SavedDocument, bytes: &[u8]) -> io::Result<PathBuf> {
 pub fn read_document(id: &str) -> Option<(SavedDocument, Vec<u8>)> {
     let doc = list_documents().into_iter().find(|d| d.id == id)?;
     let ruta = documents_dir().join(safe_filename(&doc.filename));
+    rechazar_symlink(&ruta).ok()?;
     let bytes = fs::read(ruta).ok()?;
     Some((doc, bytes))
 }
@@ -243,7 +266,9 @@ pub fn delete_document(id: &str) -> io::Result<()> {
     let docs = list_documents();
     if let Some(doc) = docs.iter().find(|d| d.id == id) {
         let ruta = documents_dir().join(safe_filename(&doc.filename));
-        let _ = fs::remove_file(ruta);
+        if rechazar_symlink(&ruta).is_ok() {
+            let _ = fs::remove_file(ruta);
+        }
     }
     let restantes: Vec<SavedDocument> = docs.into_iter().filter(|d| d.id != id).collect();
     write_index(&restantes)
@@ -272,6 +297,7 @@ pub fn copy_to_downloads(id: &str, options: &Options) -> io::Result<PathBuf> {
     let directorio = downloads_target(options);
     fs::create_dir_all(&directorio)?;
     let destino = directorio.join(safe_filename(&doc.filename));
+    rechazar_symlink(&destino)?;
     fs::write(&destino, bytes)?;
     Ok(destino)
 }
