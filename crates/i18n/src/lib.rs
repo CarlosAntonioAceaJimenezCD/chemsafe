@@ -156,6 +156,7 @@ impl HttpClient {
         #[cfg(not(target_arch = "wasm32"))]
         {
             cliente_nativo().get(url)
+                .send()
                 .await
                 .map_err(|e| e.to_string())?
                 .json::<serde_json::Value>()

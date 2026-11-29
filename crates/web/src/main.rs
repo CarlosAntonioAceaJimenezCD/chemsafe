@@ -1112,7 +1112,7 @@ fn App() -> Element {
     let mut boe_id: Signal<u64> = use_signal(|| 0);
     let mut output_lang: Signal<String> = use_signal(|| "es".to_string());
     let mut theme: Signal<String> = use_signal(|| "auto".to_string());
-    let mut tema_tocador: Signal<bool> = use_signal(|| false);
+    let tema_tocador: Signal<bool> = use_signal(|| false);
     let mut feedback_tipo: Signal<String> = use_signal(|| "Sugerencia".to_string());
     let mut feedback_titulo: Signal<String> = use_signal(String::new);
     let mut feedback_texto: Signal<String> = use_signal(String::new);
@@ -2306,7 +2306,7 @@ fn App() -> Element {
                                         class: "boton",
                                         onclick: {
                                             let compuesto = p.clone();
-                                            let l = lang_ui.to_string();
+                                            let l = lang_ui;
                                             move |_| {
                                                 let c = compuesto.clone();
                                                 let g = {
@@ -2322,7 +2322,7 @@ fn App() -> Element {
                                                     if let Ok(view) = http_get_json(&url).await {
                                                         if g != ficha_gen() { return; }
                                                         online_ficha.set(Some(
-                                                            core::substance_from_pubchem_view(&c, &view, &l),
+                                                            core::substance_from_pubchem_view(&c, &view, l),
                                                         ));
                                                     }
                                                 });
