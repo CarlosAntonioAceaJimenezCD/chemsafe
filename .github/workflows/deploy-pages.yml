@@ -73,8 +73,10 @@ jobs:
               "img-src 'self' data:; "
               "connect-src 'self' https://pubchem.ncbi.nlm.nih.gov "
               "https://translate.googleapis.com https://www.boe.es "
-              "https://commonchemistry.cas.org; "
-              "font-src 'self' data:; object-src 'none'; base-uri 'self'"
+              "https://commonchemistry.cas.org https://api-free.deepl.com "
+              "https://api.deepl.com; "
+              "font-src 'self' data:; object-src 'none'; base-uri 'self'; "
+              "form-action 'self'; navigate-to 'self' mailto:; upgrade-insecure-requests"
           )
           meta = f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
           base = Path('target/dx/sustancias-web/release/web/public')

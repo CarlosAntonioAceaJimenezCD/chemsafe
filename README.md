@@ -246,8 +246,8 @@ Al seleccionar **Cuba**, cada norma ofrece **«Leer norma íntegra»** (texto ex
 
 ## Seguridad
 
-- **Auditoría automática:** el workflow ejecuta `rustsec/audit-check` en cada `push` y bloquea el despliegue si aparece una vulnerabilidad conocida (CVE) en las dependencias.
-- **CSP:** el workflow inyecta una *Content-Security-Policy* en `index.html` y `404.html`. GitHub Pages no permite cabeceras HTTP propias, pero la meta tag restringe scripts, estilos, imágenes y destinos de red a los dominios necesarios (PubChem, Google Translate y BOE).
+- **Auditoría automática (informativa):** el workflow ejecuta `cargo audit` en cada `push`, pero el job es `continue-on-error: true` y varios avisos transitivos están documentados como ignorados, así que **no bloquea el despliegue**. No afirmar lo contrario hasta que la lista de ignores esté vacía.
+- **CSP:** el workflow inyecta una *Content-Security-Policy* en `index.html` y `404.html`. GitHub Pages no permite cabeceras HTTP propias, pero la meta tag restringe scripts, estilos, imágenes y destinos de red a los dominios necesarios (PubChem, Google Translate, BOE, CAS Common Chemistry y DeepL).
 - **Validación de entrada:** se rechazan búsquedas formadas solo por emoji, puntuación o dígitos sueltos, que generaban resultados aleatorios en PubChem.
 - **Errores de red diferenciados:** un fallo de conexión se distingue de «sin resultados» y se indica al usuario.
 - **Sin `unsafe`:** no hay bloques `unsafe` en el workspace.

@@ -721,7 +721,12 @@ fn cargar_opciones() -> AppOptions {
         .and_then(|w| w.local_storage().ok().flatten())
         .and_then(|s| s.get_item("sustancias-opciones").ok().flatten())
         .and_then(|txt| serde_json::from_str::<AppOptions>(&txt).ok());
-    guardado.unwrap_or_default()
+    let mut opciones = guardado.unwrap_or_default();
+    // La versión web no configura claves: no las leemos ni las mantenemos en memoria.
+    opciones.deepl_key.clear();
+    opciones.cas_api_key.clear();
+    opciones.feedback_email.clear();
+    opciones
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -863,7 +868,16 @@ fn exportar_comparacion(items: &[(String, String, String)], pares: &[CameoVisibl
 fn enviar_feedback(correo: &str, asunto: &str, cuerpo: &str) -> Result<&'static str, String> {
     let completo = format!("{}\n\n{}", asunto, cuerpo);
     let correo = correo.trim();
-    if correo.is_empty() || !correo.contains('@') || correo.chars().any(char::is_whitespace) {
+    let partes: Vec<&str> = correo.split('@').collect();
+    let valido = correo.len() <= 254
+        && partes.len() == 2
+        && !partes[0].is_empty()
+        && !partes[1].is_empty()
+        && partes[1].contains('.')
+        && correo
+            .chars()
+            .all(|c| !c.is_whitespace() && !c.is_control() && !"?&%#/,;<>\"'".contains(c));
+    if !valido {
         copiar_al_portapapeles(&completo);
         return Ok("Reporte copiado al portapapeles.");
     }
@@ -1114,6 +1128,30 @@ fn txt(key: &str, lang: &str) -> &'static str {
 fn main() {
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "desktop"))]
+    {
+        use dioxus::desktop::Config;
+        let cfg = Config::new()
+            .with_custom_head(
+                r#"<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://translate.googleapis.com https://www.boe.es https://commonchemistry.cas.org https://api-free.deepl.com https://api.deepl.com; object-src 'none'; base-uri 'self'; form-action 'self'; navigate-to 'self' mailto:">"#
+                    .to_string(),
+            )
+            .with_navigation_handler(|url| {
+                if url.starts_with("https://")
+                    || url.starts_with("http://")
+                    || url.starts_with("mailto:")
+                {
+                    let _ = webbrowser::open(url);
+                }
+                // Nunca navegar dentro del webview: bloquea javascript:, data: y file:.
+                false
+            })
+            .with_disable_drag_drop_handler(true);
+        dioxus::LaunchBuilder::desktop().with_cfg(cfg).launch(App);
+        return;
+    }
+
     dioxus::launch(App);
 }
 
@@ -1800,7 +1838,7 @@ fn App() -> Element {
                     h4 { class: "lista-titulo", "{txt(\"sources_official\", lang_ui)}" }
                     ul { class: "lista",
                         for fuente in all_sources.iter() {
-                            li { a { href: "{fuente.url}", target: "_blank", "{fuente.titulo}" } }
+                            li { a { href: "{fuente.url}", target: "_blank", rel: "noopener noreferrer", "{fuente.titulo}" } }
                         }
                     }
                     h4 { class: "lista-titulo", "{txt(\"sources_licenses\", lang_ui)}" }
@@ -1834,7 +1872,7 @@ fn App() -> Element {
                     p { class: "multi-nota", "{txt(\"glossary_rg_note\", lang_ui)}" }
                     a {
                         href: "https://cameochemicals.noaa.gov/help/reactivity/reactive_groups.htm",
-                        target: "_blank",
+                        target: "_blank", rel: "noopener noreferrer",
                         "{txt(\"glossary_rg_link\", lang_ui)}"
                     }
                 }
@@ -2051,14 +2089,14 @@ fn App() -> Element {
                                             }
                                             span { class: "badge badge-warn", "{txt(\"boe_consolidated_badge\", lang_ui)}" }
                                         }
-                                        a { href: "{n.url()}", target: "_blank",
+                                        a { href: "{n.url()}", target: "_blank", rel: "noopener noreferrer",
                                             dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
-                                        a { href: "{n.url()}", target: "_blank", "{txt(\"boe_view_link\", lang_ui)}" }
+                                        a { href: "{n.url()}", target: "_blank", rel: "noopener noreferrer", "{txt(\"boe_view_link\", lang_ui)}" }
                                     }
                                 }
                                 p { class: "boe-atribucion",
                                     "{txt(\"boe_source_prefix\", lang_ui)}"
-                                    a { href: "https://www.boe.es", target: "_blank", "Agencia Estatal Boletín Oficial del Estado" }
+                                    a { href: "https://www.boe.es", target: "_blank", rel: "noopener noreferrer", "Agencia Estatal Boletín Oficial del Estado" }
                                     "{txt(\"boe_disclaimer\", lang_ui)}"
                                     if !boe_resultados()[0].fecha_formateada().is_empty() {
                                         " Última actualización: {boe_resultados()[0].fecha_formateada()}."
@@ -2075,9 +2113,9 @@ fn App() -> Element {
                         div { class: "portales",
                             p { class: "lista-titulo", "{sustancias_i18n::texto_fijo_fmt(\"portals_title\", lang_ui, &[(\"pais\", country.nombre.as_str())])}" }
                             for p in portals.iter() {
-                                a { href: "{p.url}", target: "_blank",
+                                a { href: "{p.url}", target: "_blank", rel: "noopener noreferrer",
                                     dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
-                                a { href: "{p.url}", target: "_blank", "{p.institucion}" }
+                                a { href: "{p.url}", target: "_blank", rel: "noopener noreferrer", "{p.institucion}" }
                             }
                         }
                     }
@@ -2087,7 +2125,7 @@ fn App() -> Element {
                         for s in country_sources.iter().filter(|s| filter() == "todos" || s.tema == filter()) {
                             div { class: "norma",
                                 h4 { "{s.titulo}" }
-                                a { href: "{s.url}", target: "_blank", "{s.url}" }
+                                a { href: "{s.url}", target: "_blank", rel: "noopener noreferrer", "{s.url}" }
                             }
                         }
                     }
@@ -2102,9 +2140,9 @@ fn App() -> Element {
                                     "{core::verification_label(&s.verificacion)}"
                                 }
                             }
-                            a { href: "{s.url}", target: "_blank",
+                            a { href: "{s.url}", target: "_blank", rel: "noopener noreferrer",
                                 dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
-                            a { href: "{s.url}", target: "_blank", "{s.url}" }
+                            a { href: "{s.url}", target: "_blank", rel: "noopener noreferrer", "{s.url}" }
                         }
                     }
                     for bloque in org_blocks.iter() {
@@ -2118,9 +2156,9 @@ fn App() -> Element {
                                         span { class: "badge badge-suave", "{bloque.0.nombre}" }
                                         span { class: "badge badge-ok", "{txt(\"verified_badge\", lang_ui)}" }
                                     }
-                                    a { href: "{u.url}", target: "_blank",
+                                    a { href: "{u.url}", target: "_blank", rel: "noopener noreferrer",
                                         dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
-                                    a { href: "{u.url}", target: "_blank", "{u.url}" }
+                                    a { href: "{u.url}", target: "_blank", rel: "noopener noreferrer", "{u.url}" }
                                 }
                             }
                         }
@@ -2138,12 +2176,12 @@ fn App() -> Element {
                                 }
                             }
                             if !i.url.is_empty() {
-                                a { href: "{i.url}", target: "_blank",
+                                a { href: "{i.url}", target: "_blank", rel: "noopener noreferrer",
                                     dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
-                                a { href: "{i.url}", target: "_blank", "{i.url}" }
+                                a { href: "{i.url}", target: "_blank", rel: "noopener noreferrer", "{i.url}" }
                             }
                             for alt in i.alternativas.iter() {
-                                a { href: "{alt}", target: "_blank", "Alternativa: {alt}" }
+                                a { href: "{alt}", target: "_blank", rel: "noopener noreferrer", "Alternativa: {alt}" }
                             }
                             if !i.nota.is_empty() {
                                 p { class: "multi-nota", "{i.nota}" }
@@ -2299,7 +2337,7 @@ fn App() -> Element {
                     div { class: "estrella-banner",
                         span { dangerous_inner_html: "{icon(\"flask\", \"ico\")}" }
                         span { class: "estrella-texto", "{txt(\"star_banner_text\", lang_ui)}" }
-                        a { class: "estrella-enlace", href: GITHUB_URL, target: "_blank", "{txt(\"star_banner_link\", lang_ui)}" }
+                        a { class: "estrella-enlace", href: GITHUB_URL, target: "_blank", rel: "noopener noreferrer", "{txt(\"star_banner_link\", lang_ui)}" }
                         button { class: "estrella-cerrar", aria_label: "{txt(\"star_dismiss\", lang_ui)}", title: "{txt(\"star_dismiss\", lang_ui)}",
                             onclick: move |_| {
                                 mostrar_estrella.set(false);
@@ -2567,7 +2605,7 @@ fn App() -> Element {
                                 }
                             }
                             for u in a.fuentes.iter() {
-                                a { href: "{u}", target: "_blank", class: "multi-nota", "{txt(\"view_pair_docs_cameo\", lang_ui)}" }
+                                a { href: "{u}", target: "_blank", rel: "noopener noreferrer", class: "multi-nota", "{txt(\"view_pair_docs_cameo\", lang_ui)}" }
                             }
                         }
                     }
@@ -2635,7 +2673,7 @@ fn App() -> Element {
                                                 summary { "{txt(\"rule_source_summary\", lang_ui)}" }
                                                 ul { class: "lista",
                                                     for f in r.fuentes.iter() {
-                                                        li { a { href: "{f.url}", target: "_blank", "{f.titulo}" } }
+                                                        li { a { href: "{f.url}", target: "_blank", rel: "noopener noreferrer", "{f.titulo}" } }
                                                     }
                                                 }
                                             }
@@ -2645,7 +2683,7 @@ fn App() -> Element {
                                         summary { "{txt(\"triple_references_summary\", lang_ui)}" }
                                         ul { class: "lista",
                                             for f in t.fuentes.iter() {
-                                                li { a { href: "{f.url}", target: "_blank", "{f.titulo}" } }
+                                                li { a { href: "{f.url}", target: "_blank", rel: "noopener noreferrer", "{f.titulo}" } }
                                             }
                                         }
                                     }
@@ -2754,7 +2792,7 @@ fn App() -> Element {
                                     }
                                 }
                                 p { class: "multi-nota",
-                                    a { href: "{lim.url}", target: "_blank", "{txt(\"niosh_source\", lang_ui)}" }
+                                    a { href: "{lim.url}", target: "_blank", rel: "noopener noreferrer", "{txt(\"niosh_source\", lang_ui)}" }
                                 }
                             }
                         }
@@ -2795,7 +2833,7 @@ fn App() -> Element {
                         div { class: "seccion fuentes",
                             h5 { "{txt(\"sources_title\", lang_ui)}" }
                             for f in s.fuentes.iter() {
-                                a { href: "{f.url}", target: "_blank", "{f.titulo}" }
+                                a { href: "{f.url}", target: "_blank", rel: "noopener noreferrer", "{f.titulo}" }
                             }
                         }
                         div { class: "seccion documentos",
@@ -2857,7 +2895,7 @@ fn App() -> Element {
                         a {
                             class: "boton",
                             href: "{url}",
-                            target: "_blank",
+                            target: "_blank", rel: "noopener noreferrer",
                             span { dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
                             "{txt(\"open_original_pdf\", lang_ui)}"
                         }
@@ -3074,7 +3112,7 @@ fn App() -> Element {
                     details { class: "tutorial-cas",
                         summary { "{txt(\"cas_tutorial_summary\", lang_ui)}" }
                         ol { class: "lista",
-                            li { "Abre " a { href: "https://www.cas.org/services/commonchemistry-api", target: "_blank", "{txt(\"cas_step_form_link\", lang_ui)}" } "." }
+                            li { "Abre " a { href: "https://www.cas.org/services/commonchemistry-api", target: "_blank", rel: "noopener noreferrer", "{txt(\"cas_step_form_link\", lang_ui)}" } "." }
                             li { "{txt(\"cas_step_fill\", lang_ui)}" }
                             li { "{txt(\"cas_step_token\", lang_ui)}" }
                             li { "{txt(\"cas_step_paste\", lang_ui)}" }
@@ -3083,7 +3121,7 @@ fn App() -> Element {
                     }
                     label { class: "opcion",
                         span { "{txt(\"support_creator\", lang_ui)}" }
-                        a { class: "estrella-enlace", href: GITHUB_URL, target: "_blank",
+                        a { class: "estrella-enlace", href: GITHUB_URL, target: "_blank", rel: "noopener noreferrer",
                             "{txt(\"star_support_link\", lang_ui)}" }
                     }
                     label { class: "opcion",
@@ -3200,13 +3238,13 @@ fn App() -> Element {
         section { class: "panel redes-panel",
             h3 { "{txt(\"social_title\", lang_ui)}" }
             div { class: "redes",
-                a { href: "{GITHUB_URL}", target: "_blank", aria_label: "GitHub",
+                a { href: "{GITHUB_URL}", target: "_blank", rel: "noopener noreferrer", aria_label: "GitHub",
                     dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
                     "GitHub"
-                a { href: "{GITHUB_URL}/issues", target: "_blank", aria_label: "{txt(\"github_issues_aria\", lang_ui)}",
+                a { href: "{GITHUB_URL}/issues", target: "_blank", rel: "noopener noreferrer", aria_label: "{txt(\"github_issues_aria\", lang_ui)}",
                     dangerous_inner_html: "{icon(\"info\", \"ico\")}" }
                     "{txt(\"github_issues_link\", lang_ui)}"
-                a { href: "https://www.linkedin.com/", target: "_blank", aria_label: "LinkedIn",
+                a { href: "https://www.linkedin.com/", target: "_blank", rel: "noopener noreferrer", aria_label: "LinkedIn",
                     dangerous_inner_html: "{icon(\"globe\", \"ico\")}" }
                     "LinkedIn"
             }
@@ -3223,7 +3261,7 @@ fn App() -> Element {
             p {
                 a {
                     href: "{GITHUB_URL}/issues/new",
-                    target: "_blank",
+                    target: "_blank", rel: "noopener noreferrer",
                     class: "link-feedback",
                     "{txt(\"feedback_button\", lang_ui)}"
                 }

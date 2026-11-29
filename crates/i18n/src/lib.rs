@@ -221,7 +221,7 @@ impl HttpClient {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let mut peticion = reqwest::Client::new().post(url);
+            let mut peticion = cliente_nativo().post(url);
             for (clave, valor) in headers {
                 peticion = peticion.header(*clave, valor.as_str());
             }
