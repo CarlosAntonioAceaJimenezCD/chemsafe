@@ -14,7 +14,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Duration;
-use sustancias_core as core;
+use chemsafe_core as core;
 
 /// Catálogo offline de textos fijos de la interfaz (5 idiomas).
 const UI_TEXTS_JSON: &str = include_str!("../../../data/ui_texts.json");

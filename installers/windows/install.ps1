@@ -1,13 +1,13 @@
-# Instalador de Sustancias Peligrosas para Windows.
+# Instalador de ChemSafe para Windows.
 # Descarga/usa el codigo fuente, instala las herramientas necesarias,
 # compila la aplicacion Dioxus y la instala en el perfil del usuario.
 
 $ErrorActionPreference = 'Stop'
 
-$RepoUrl    = 'https://github.com/CarlosAntonioAceaJimenezCD/sustancias-peligrosas.git'
-$AppName    = 'Sustancias Peligrosas'
-$ExeName    = 'sustancias-web.exe'
-$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\SustanciasPeligrosas'
+$RepoUrl    = 'https://github.com/CarlosAntonioAceaJimenezCD/chemsafe.git'
+$AppName    = 'ChemSafe'
+$ExeName    = 'chemsafe-web.exe'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\ChemSafe'
 $Commit     = 'daba1a59062a474b4d29fa6565b9b1d09e0a33d2'
 $WorkDir    = Join-Path $env:TEMP ('sustancias-build-' + [guid]::NewGuid().ToString('N'))
 $StartMenu  = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
@@ -101,7 +101,7 @@ $SrcDir = $WorkDir
 Write-Step 'Compilando la aplicacion (esto puede tardar varios minutos)...'
 Push-Location $SrcDir
 try {
-    & cargo build -p sustancias-web --features desktop --release
+    & cargo build -p chemsafe-web --features desktop --release
     if ($LASTEXITCODE -ne 0) { throw "La compilacion fallo con codigo $LASTEXITCODE" }
     $BuiltExe = Join-Path $SrcDir "target\release\$ExeName"
     if (-not (Test-Path $BuiltExe)) { throw "No se encontro el ejecutable compilado en $BuiltExe" }

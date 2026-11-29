@@ -19,7 +19,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi \
 
 cargo ndk -t arm64-v8a -t armeabi-v7a \
   -o ./target/android/jniLibs \
-  build -p sustancias-web --features mobile --release
+  build -p chemsafe-web --features mobile --release
 
 echo "Librerías nativas en target/android/jniLibs"
 echo "Para generar el APK: dx build --platform android --release"

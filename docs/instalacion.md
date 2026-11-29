@@ -40,7 +40,7 @@ Para compilar Windows desde esta máquina:
 ```bash
 sudo pacman -S mingw-w64-toolchain
 rustup target add x86_64-pc-windows-gnu
-cargo build -p sustancias-web --features desktop --target x86_64-pc-windows-gnu --release
+cargo build -p chemsafe-web --features desktop --target x86_64-pc-windows-gnu --release
 ```
 
 El grupo `mingw-w64-toolchain` incluye `mingw-w64-binutils` (necesario para `x86_64-w64-mingw32-dlltool`), `mingw-w64-gcc`, headers, crt y winpthreads.
@@ -92,7 +92,7 @@ En una máquina Windows (recomendado sobre cross-compilación):
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --add Microsoft.VisualStudio.Workload.VCTools"
 winget install Microsoft.WebView2Runtime
 rustup target add x86_64-pc-windows-msvc
-cargo build -p sustancias-web --features desktop --release
+cargo build -p chemsafe-web --features desktop --release
 ```
 
 ## 6. Apple (más adelante)

@@ -1,5 +1,5 @@
 [package]
-name = "sustancias-web"
+name = "chemsafe-web"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,8 +7,8 @@ publish.workspace = true
 
 [dependencies]
 dioxus = { version = "0.7.0", features = ["web", "document"] }
-sustancias-core = { path = "../core" }
-sustancias-i18n = { path = "../i18n" }
+chemsafe-core = { path = "../core" }
+chemsafe-i18n = { path = "../i18n" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 urlencoding = "2"
@@ -21,7 +21,7 @@ console_error_panic_hook = "0.1"
 js-sys = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-sustancias-storage = { path = "../storage" }
+chemsafe-storage = { path = "../storage" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tokio = { version = "1", features = ["time"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }

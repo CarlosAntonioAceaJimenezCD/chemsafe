@@ -1,13 +1,13 @@
-# Sustancias Peligrosas
+# ChemSafe
 
-> **¿Te resultó útil?** Dale una estrella al repositorio en GitHub: ayuda a que más profesionales de seguridad química, PRL y laboratorio lo encuentren. [★ Repositorio](https://github.com/CarlosAntonioAceaJimenezCD/sustancias-peligrosas)
+> **¿Te resultó útil?** Dale una estrella al repositorio en GitHub: ayuda a que más profesionales de seguridad química, PRL y laboratorio lo encuentren. [★ Repositorio](https://github.com/CarlosAntonioAceaJimenezCD/chemsafe)
 
 Base de conocimiento multilingüe de sustancias peligrosas: **marco legal por país, SGA/GHS, fichas técnicas completas de 16 secciones, convenios internacionales y transporte de mercancías peligrosas**.
 
 | | |
 |---|---|
-| **Sitio web (vista previa)** | https://carlosantonioaceajimenezcd.github.io/sustancias-peligrosas/ |
-| **Repositorio** | https://github.com/CarlosAntonioAceaJimenezCD/sustancias-peligrosas |
+| **Sitio web (vista previa)** | https://carlosantonioaceajimenezcd.github.io/chemsafe/ |
+| **Repositorio** | https://github.com/CarlosAntonioAceaJimenezCD/chemsafe |
 | **Plataformas objetivo** | Web (WASM), Windows, macOS, Linux, Android e iOS |
 | **Datos de sustancias** | En vivo, desde PubChem (NIH) |
 
@@ -125,14 +125,14 @@ Verifica la instalación con `cargo --version`, `rustc --version` y `dx --versio
 | Acción | Comando |
 |---|---|
 | Tests del workspace | `cargo test --workspace` |
-| Comprobar WASM | `cargo check -p sustancias-web --target wasm32-unknown-unknown` |
-| Sitio completo (igual que el CI) | `dx build --release --package sustancias-web` |
+| Comprobar WASM | `cargo check -p chemsafe-web --target wasm32-unknown-unknown` |
+| Sitio completo (igual que el CI) | `dx build --release --package chemsafe-web` |
 | Desarrollo web | `dx serve` |
 | Desarrollo escritorio | `dx serve --platform desktop` |
 | Desarrollo Android | `dx serve --platform android` |
-| Binario nativo optimizado | `cargo build -p sustancias-web --features desktop --profile native-release` |
+| Binario nativo optimizado | `cargo build -p chemsafe-web --features desktop --profile native-release` |
 
-El sitio se genera en `target/dx/sustancias-web/release/web/public/`. El workflow copia `index.html` a `404.html` e inyecta la CSP y `robots.txt`.
+El sitio se genera en `target/dx/chemsafe-web/release/web/public/`. El workflow copia `index.html` a `404.html` e inyecta la CSP y `robots.txt`.
 
 ### Perfiles de compilación
 
@@ -150,7 +150,7 @@ sudo apt-get install -y \
   libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev \
   librsvg2-dev libxdo-dev patchelf
 
-cargo build -p sustancias-web --features desktop --profile native-release
+cargo build -p chemsafe-web --features desktop --profile native-release
 ```
 
 Sin `libxdo-dev` el enlazado falla con `unable to find library -lxdo`. En distribuciones distintas de Debian/Ubuntu, instala los equivalentes de WebKitGTK 4.1 y GTK 3.
@@ -162,10 +162,10 @@ Sin `libxdo-dev` el enlazado falla con `unable to find library -lxdo`. En distri
 3. Compila:
 
 ```powershell
-cargo build -p sustancias-web --features desktop --profile native-release
+cargo build -p chemsafe-web --features desktop --profile native-release
 ```
 
-El instalador de `installers/windows/` compila en la máquina del usuario y deja el ejecutable en `Descargas\Sustancias Peligrosas\`.
+El instalador de `installers/windows/` compila en la máquina del usuario y deja el ejecutable en `Descargas\ChemSafe\`.
 
 ### macOS
 
@@ -173,7 +173,7 @@ Solo se puede compilar en una máquina Apple:
 
 ```bash
 xcode-select --install
-cargo build -p sustancias-web --features desktop --profile native-release
+cargo build -p chemsafe-web --features desktop --profile native-release
 ```
 
 ### Android
@@ -182,7 +182,7 @@ cargo build -p sustancias-web --features desktop --profile native-release
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk
 # Configura ANDROID_HOME / ANDROID_NDK_HOME y JDK 17
-cargo ndk -t arm64 -t armv7 -t x86_64 -o ./jniLibs build --release -p sustancias-web --features mobile
+cargo ndk -t arm64 -t armv7 -t x86_64 -o ./jniLibs build --release -p chemsafe-web --features mobile
 dx build --platform android --release
 ```
 
@@ -192,7 +192,7 @@ Requiere macOS + Xcode:
 
 ```bash
 rustup target add aarch64-apple-ios x86_64-apple-ios
-cargo build -p sustancias-web --features mobile --target aarch64-apple-ios --profile native-release
+cargo build -p chemsafe-web --features mobile --target aarch64-apple-ios --profile native-release
 ```
 
 ### Verificación automática
@@ -230,7 +230,7 @@ Si no se publica en una tienda, la app se puede distribuir como descarga directa
 | Versión | Qué hace al descargar |
 |---|---|
 | **Web (WASM)** | Descarga directamente al directorio del navegador. No guarda nada en la app. |
-| **Nativa** | 1) Guarda el documento en el directorio de datos de la app; 2) lo copia a `Descargas/Sustancias Peligrosas\`. Ambas opciones se pueden configurar. |
+| **Nativa** | 1) Guarda el documento en el directorio de datos de la app; 2) lo copia a `Descargas/ChemSafe\`. Ambas opciones se pueden configurar. |
 
 `crates/storage` implementa `offline_cache`, `copy_to_downloads`, `downloads_dir` personalizado, indexado, lectura, borrado y saneamiento de nombres de archivo. Estas opciones —y el proveedor de traducción— aparecen en el panel **«Documentos sin conexión»**, que solo se muestra en la versión nativa.
 
@@ -279,7 +279,7 @@ Paso único: **Settings → Pages → Build and deployment → Source: GitHub Ac
 ## Estado verificado
 
 - `cargo test --workspace`: ✅ 52 tests (core 41 + i18n 7 + storage 4)
-- `cargo check -p sustancias-web --target wasm32-unknown-unknown`: ✅
+- `cargo check -p chemsafe-web --target wasm32-unknown-unknown`: ✅
 - Build nativo optimizado (`--features desktop --profile native-release`): ✅ en CI (en Linux requiere `libxdo`, aportado por `xdotool`)
 - Despliegue en GitHub Pages: ✅
 - Búsquedas verificadas en vivo: `ácido sulfúrico`, `alcohol etoxilado`, `AEO7`, `éter`, `H2SO4`, `7664-93-9`, `TX-100`

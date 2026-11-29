@@ -12,5 +12,5 @@ if ! ldconfig -p 2>/dev/null | grep -q 'libxdo\.so'; then
   exit 1
 fi
 
-cargo build -p sustancias-web --features desktop --release
-echo "Binario en target/release/sustancias-web"
+cargo build -p chemsafe-web --features desktop --release
+echo "Binario en target/release/chemsafe-web"

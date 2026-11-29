@@ -67,10 +67,10 @@ jobs:
         run: cargo install dioxus-cli --locked
 
       - name: Compilar aplicación web
-        run: dx build --release --package sustancias-web
+        run: dx build --release --package chemsafe-web
 
       - name: Soporte de rutas del cliente
-        run: cp target/dx/sustancias-web/release/web/public/index.html target/dx/sustancias-web/release/web/public/404.html
+        run: cp target/dx/chemsafe-web/release/web/public/index.html target/dx/chemsafe-web/release/web/public/404.html
 
       - name: Política de seguridad (CSP)
         run: |
@@ -89,7 +89,7 @@ jobs:
               "form-action 'self'; navigate-to 'self' mailto:; upgrade-insecure-requests"
           )
           meta = f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
-          base = Path('target/dx/sustancias-web/release/web/public')
+          base = Path('target/dx/chemsafe-web/release/web/public')
           for nombre in ('index.html', '404.html'):
               ruta = base / nombre
               html = ruta.read_text(encoding='utf-8')
@@ -109,7 +109,7 @@ jobs:
           (base / 'sitemap.xml').write_text(
               '<?xml version="1.0" encoding="UTF-8"?>\n'
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-              '  <url><loc>https://carlosantonioaceajimenezcd.github.io/sustancias-peligrosas/</loc></url>\n'
+              '  <url><loc>https://carlosantonioaceajimenezcd.github.io/chemsafe/</loc></url>\n'
               '</urlset>\n', encoding='utf-8')
           print('CSP, robots.txt, framebuster.js, sitemap.xml inyectados')
           PY
@@ -118,7 +118,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: site-build
-          path: target/dx/sustancias-web/release/web/public
+          path: target/dx/chemsafe-web/release/web/public
           retention-days: 1
 
       - name: Configurar Pages
@@ -127,7 +127,7 @@ jobs:
       - name: Subir artefacto
         uses: actions/upload-pages-artifact@v3
         with:
-          path: target/dx/sustancias-web/release/web/public
+          path: target/dx/chemsafe-web/release/web/public
 
   deploy:
     needs: [build, audit]
@@ -153,7 +153,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: site-build
-          path: site/sustancias-peligrosas
+          path: site/chemsafe
 
       - name: Preparar Python y navegador
         run: |
@@ -169,7 +169,7 @@ jobs:
           python3 -m http.server 8765 --directory site >/tmp/http.log 2>&1 &
           echo $! > /tmp/http.pid
           sleep 3
-          python3 scripts/a11y-check.py http://127.0.0.1:8765/sustancias-peligrosas/ http://127.0.0.1:8765/axe.min.js
+          python3 scripts/a11y-check.py http://127.0.0.1:8765/chemsafe/ http://127.0.0.1:8765/axe.min.js
           estado=$?
           kill $(cat /tmp/http.pid) || true
           exit $estado
@@ -198,5 +198,5 @@ jobs:
         run: cargo test --workspace
 
       - name: Compilar perfil nativo optimizado
-        run: cargo build -p sustancias-web --features desktop --profile native-release
+        run: cargo build -p chemsafe-web --features desktop --profile native-release
 

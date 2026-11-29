@@ -10,8 +10,8 @@ Como la compilación cruzada de Windows desde Linux no funciona de forma fiable,
    - instala Git, Rust y WebView2 si faltan;
    - instala Visual Studio Build Tools con la carga C++ (MSVC) si falta `cl`;
    - obtiene el código (de `source/` si se incluye, o clona el repositorio público);
-   - ejecuta `cargo build -p sustancias-web --features desktop --release`;
-   - copia el `.exe` a `%LOCALAPPDATA%\Programs\SustanciasPeligrosas\`;
+   - ejecuta `cargo build -p chemsafe-web --features desktop --release`;
+   - copia el `.exe` a `%LOCALAPPDATA%\Programs\ChemSafe\`;
    - crea un acceso directo en el menú de inicio.
 
 ## Requisitos
@@ -34,9 +34,9 @@ El instalador detectará `source\.git` y compilará desde ahí. Seguirá necesit
 Ejecuta `desinstalar.ps1` desde la carpeta de instalación, o:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\SustanciasPeligrosas\desinstalar.ps1"
+powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\ChemSafe\desinstalar.ps1"
 ```
 
 ## Nota
 
-El binario compilado es el mismo que el de Linux: usa caché offline en los datos del usuario y exporta los PDF a `Descargas\Sustancias Peligrosas\`.
+El binario compilado es el mismo que el de Linux: usa caché offline en los datos del usuario y exporta los PDF a `Descargas\ChemSafe\`.

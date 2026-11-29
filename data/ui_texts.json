@@ -112,11 +112,11 @@
     "it": "Tema automatico basato sul tuo fuso orario · cambia in luce"
   },
   "brand_title": {
-    "es": "Sustancias Peligrosas",
-    "en": "Hazardous Substances",
-    "fr": "Substances dangereuses",
-    "de": "Gefährliche Stoffe",
-    "it": "Sostanze pericolose"
+    "es": "ChemSafe",
+    "en": "ChemSafe",
+    "fr": "ChemSafe",
+    "de": "ChemSafe",
+    "it": "ChemSafe"
   },
   "skip_to_search": {
     "es": "Saltar al buscador",

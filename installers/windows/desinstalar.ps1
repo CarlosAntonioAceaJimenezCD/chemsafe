@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-$AppName    = 'Sustancias Peligrosas'
-$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\SustanciasPeligrosas'
+$AppName    = 'ChemSafe'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\ChemSafe'
 $StartMenu  = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 
 Write-Host "Desinstalando $AppName..."

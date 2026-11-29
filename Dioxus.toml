@@ -1,10 +1,10 @@
 [application]
-name = "sustancias-web"
+name = "chemsafe-web"
 default_platform = "web"
 
 [web.app]
-title = "Sustancias Peligrosas"
-base_path = "sustancias-peligrosas"
+title = "ChemSafe"
+base_path = "chemsafe"
 
 [web.watcher]
 reload_html = true

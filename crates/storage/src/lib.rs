@@ -13,7 +13,7 @@ use std::io::Write;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const APP_DIR: &str = "sustancias-peligrosas";
+const APP_DIR: &str = "chemsafe";
 /// Carpeta propia que se crea dentro del directorio de descargas.
 pub const EXPORT_DIR: &str = "Sustancias Peligrosas";
 const DOCS_DIR: &str = "documents";

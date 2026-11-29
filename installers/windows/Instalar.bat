@@ -1,8 +1,8 @@
 @echo off
 chcp 65001 >nul
-title Instalador de Sustancias Peligrosas
+title Instalador de ChemSafe
 echo.
-echo  Instalador de Sustancias Peligrosas
+echo  Instalador de ChemSafe
 echo  Este instalador compila la aplicacion en tu equipo.
 echo.
 echo  Revise el contenido de install.ps1 antes de continuar.

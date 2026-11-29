@@ -1,9 +1,9 @@
 use dioxus::prelude::*;
-use sustancias_core as core;
-use sustancias_i18n::Translator;
+use chemsafe_core as core;
+use chemsafe_i18n::Translator;
 
 /// URL canónica del repositorio, reutilizada en feedback, redes y footer.
-const GITHUB_URL: &str = "https://github.com/CarlosAntonioAceaJimenezCD/sustancias-peligrosas";
+const GITHUB_URL: &str = "https://github.com/CarlosAntonioAceaJimenezCD/chemsafe";
 /// Tope de combinaciones calculadas y de tarjetas mostradas (evita explosión con n=10).
 const MAX_TRIPLE_CANDIDATES: usize = 120;
 const MAX_TRIPLES_SHOWN: usize = 12;
@@ -12,7 +12,7 @@ mod flags_extra;
 
 const CSS: &str = r#"
 /* ==========================================================================
-   Sistema visual — Sustancias Peligrosas
+   Sistema visual — ChemSafe
    Capas: primitivos → semánticos → componentes. Los componentes solo usan
    tokens semánticos, de modo que el tema se pueda cambiar en un solo lugar.
    ========================================================================== */
@@ -575,10 +575,10 @@ async fn descargar_nativo(
     url: String,
     titulo: String,
     filename: String,
-    kind: sustancias_storage::DocumentKind,
+    kind: chemsafe_storage::DocumentKind,
     opciones: AppOptions,
 ) -> Result<(), String> {
-    let opciones = sustancias_storage::Options::from(&opciones);
+    let opciones = chemsafe_storage::Options::from(&opciones);
     use futures_util::StreamExt;
     use std::time::Duration;
 
@@ -616,7 +616,7 @@ async fn descargar_nativo(
     if !bytes.starts_with(b"%PDF") {
         return Err("El archivo descargado no es un PDF".to_string());
     }
-    let documento = sustancias_storage::SavedDocument {
+    let documento = chemsafe_storage::SavedDocument {
         id: url,
         titulo,
         kind,
@@ -624,7 +624,7 @@ async fn descargar_nativo(
         saved_at: ahora(),
         size: bytes.len() as u64,
     };
-    sustancias_storage::store_and_export(&documento, &bytes, &opciones)
+    chemsafe_storage::store_and_export(&documento, &bytes, &opciones)
         .map(|_| ())
         .map_err(|e| format!("Error al guardar: {e}"))
 }
@@ -684,7 +684,7 @@ impl Default for AppOptions {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl From<&AppOptions> for sustancias_storage::Options {
+impl From<&AppOptions> for chemsafe_storage::Options {
     fn from(o: &AppOptions) -> Self {
         Self {
             offline_cache: o.offline_cache,
@@ -722,7 +722,7 @@ struct SavedDocView {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cargar_opciones() -> AppOptions {
-    let o = sustancias_storage::load_options();
+    let o = chemsafe_storage::load_options();
     AppOptions {
         offline_cache: o.offline_cache,
         copy_to_downloads: o.copy_to_downloads,
@@ -749,7 +749,7 @@ fn cargar_opciones() -> AppOptions {
 fn cargar_opciones() -> AppOptions {
     let guardado = web_sys::window()
         .and_then(|w| w.local_storage().ok().flatten())
-        .and_then(|s| s.get_item("sustancias-opciones").ok().flatten())
+        .and_then(|s| s.get_item("chemsafe-opciones").ok().flatten())
         .and_then(|txt| serde_json::from_str::<AppOptions>(&txt).ok());
     let mut opciones = guardado.unwrap_or_default();
     // La versión web no configura claves: no las leemos ni las mantenemos en memoria.
@@ -761,7 +761,7 @@ fn cargar_opciones() -> AppOptions {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cargar_guardados() -> Vec<SavedDocView> {
-    sustancias_storage::list_documents()
+    chemsafe_storage::list_documents()
         .into_iter()
         .map(|d| SavedDocView {
             id: d.id,
@@ -781,8 +781,8 @@ fn cargar_guardados() -> Vec<SavedDocView> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn guardar_opciones(o: &AppOptions) {
-    let opciones = sustancias_storage::Options::from(o);
-    let _ = sustancias_storage::save_options(&opciones);
+    let opciones = chemsafe_storage::Options::from(o);
+    let _ = chemsafe_storage::save_options(&opciones);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -791,7 +791,7 @@ fn guardar_opciones(o: &AppOptions) {
         .and_then(|w| w.local_storage().ok().flatten())
     {
         if let Ok(json) = serde_json::to_string(o) {
-            let _ = storage.set_item("sustancias-opciones", &json);
+            let _ = storage.set_item("chemsafe-opciones", &json);
         }
     }
 }
@@ -825,8 +825,8 @@ fn descargar_documento(
         let opciones = opciones.clone();
         let auto = opciones.auto_report;
         let doc_kind = match kind {
-            DocKind::Substance => sustancias_storage::DocumentKind::Substance,
-            DocKind::Legislation => sustancias_storage::DocumentKind::Legislation,
+            DocKind::Substance => chemsafe_storage::DocumentKind::Substance,
+            DocKind::Legislation => chemsafe_storage::DocumentKind::Legislation,
         };
         let correo_feedback = opciones.feedback_email.clone();
         spawn(async move {
@@ -991,8 +991,8 @@ fn combinaciones3(n: usize) -> usize {
 
 /// Traduce texto DINÁMICO que llega en inglés (CAMEO/PubChem).
 /// `lang == "en"` es un no-op deliberado: la entrada ya está en inglés.
-/// Los textos FIJOS usan `sustancias_i18n::texto_fijo` (catálogo offline).
-async fn traducir_texto(traductor: &sustancias_i18n::Cadena, lang: &str, texto: String) -> String {
+/// Los textos FIJOS usan `chemsafe_i18n::texto_fijo` (catálogo offline).
+async fn traducir_texto(traductor: &chemsafe_i18n::Cadena, lang: &str, texto: String) -> String {
     if lang == "en" {
         return texto;
     }
@@ -1015,7 +1015,7 @@ fn estrella_cerrada_guardada() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        sustancias_storage::load_options().estrella_cerrada
+        chemsafe_storage::load_options().estrella_cerrada
     }
 }
 
@@ -1061,7 +1061,7 @@ async fn cas_from_common_chemistry(nombre: &str, clave: &str) -> Option<String> 
         "https://commonchemistry.cas.org/api/search?q={}",
         urlencoding::encode(nombre.trim())
     );
-    let valor = sustancias_i18n::HttpClient::default()
+    let valor = chemsafe_i18n::HttpClient::default()
         .get_json_with_header(&url, "X-Api-Key", clave.trim())
         .await
         .ok()?;
@@ -1152,7 +1152,7 @@ fn flag_svg(id: &str, class: &str) -> String {
 }
 
 fn txt(key: &str, lang: &str) -> &'static str {
-    sustancias_i18n::texto_fijo(key, lang)
+    chemsafe_i18n::texto_fijo(key, lang)
 }
 
 fn main() {
@@ -1244,7 +1244,7 @@ fn App() -> Element {
         .and_then(|id| core::country_by_id(&id))
         .unwrap_or_else(|| countries[0].clone());
     let lang = core::country_language(&country.id);
-    let lang_ui = sustancias_i18n::idioma_efectivo(&output_lang(), lang);
+    let lang_ui = chemsafe_i18n::idioma_efectivo(&output_lang(), lang);
     let chosen = selected_id().is_some();
 
     let results = if query().trim().is_empty() {
@@ -1387,16 +1387,16 @@ fn App() -> Element {
             // Traductor compartido (web + nativo): DeepL solo si el usuario
             // configuró su key; después Google; después diccionario local.
             let op = opciones();
-            let traductor = sustancias_i18n::Cadena::con_configuracion(
+            let traductor = chemsafe_i18n::Cadena::con_configuracion(
                 if op.deepl_enabled && !op.deepl_key.trim().is_empty() {
                     Some(op.deepl_key.clone())
                 } else {
                     None
                 },
                 if op.deepl_pro {
-                    sustancias_i18n::DeeplApi::Pro
+                    chemsafe_i18n::DeeplApi::Pro
                 } else {
-                    sustancias_i18n::DeeplApi::Free
+                    chemsafe_i18n::DeeplApi::Free
                 },
             );
 
@@ -1552,7 +1552,7 @@ fn App() -> Element {
     use_effect(move || {
         let sel = output_lang();
         let pais_lang = core::country_language(&selected_id().unwrap_or_default());
-        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        let lang = chemsafe_i18n::idioma_efectivo(&sel, pais_lang);
         pares_gen += 1;
         let generacion = pares_gen();
         let items = multi_ids();
@@ -1560,12 +1560,12 @@ fn App() -> Element {
         let pro = opciones().deepl_pro;
         let deepl_activo = opciones().deepl_enabled;
         spawn(async move {
-            let traductor = sustancias_i18n::Cadena::con_configuracion(
+            let traductor = chemsafe_i18n::Cadena::con_configuracion(
                 if !deepl_activo || clave.trim().is_empty() { None } else { Some(clave) },
                 if pro {
-                    sustancias_i18n::DeeplApi::Pro
+                    chemsafe_i18n::DeeplApi::Pro
                 } else {
-                    sustancias_i18n::DeeplApi::Free
+                    chemsafe_i18n::DeeplApi::Free
                 },
             );
             let mut salida = Vec::new();
@@ -1605,12 +1605,12 @@ fn App() -> Element {
     use_effect(move || {
         let sel = output_lang();
         let pais_lang = core::country_language(&selected_id().unwrap_or_default());
-        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        let lang = chemsafe_i18n::idioma_efectivo(&sel, pais_lang);
         let Some(cruda) = ficha_cruda() else { return; };
         ficha_gen += 1;
         let generacion = ficha_gen();
         spawn(async move {
-            let localizada = sustancias_i18n::localizar_ficha(cruda, lang).await;
+            let localizada = chemsafe_i18n::localizar_ficha(cruda, lang).await;
             if generacion != ficha_gen() { return; }
             online_ficha.set(Some(localizada));
         });
@@ -1620,7 +1620,7 @@ fn App() -> Element {
     use_effect(move || {
         let sel = output_lang();
         let pais_lang = core::country_language(&selected_id().unwrap_or_default());
-        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        let lang = chemsafe_i18n::idioma_efectivo(&sel, pais_lang);
         ternas_gen += 1;
         let generacion = ternas_gen();
         let items = multi_ids();
@@ -1659,12 +1659,12 @@ fn App() -> Element {
         candidatas.truncate(MAX_TRIPLES_SHOWN);
 
         spawn(async move {
-            let traductor = sustancias_i18n::Cadena::con_configuracion(
+            let traductor = chemsafe_i18n::Cadena::con_configuracion(
                 if !deepl_activo || clave.trim().is_empty() { None } else { Some(clave) },
                 if pro {
-                    sustancias_i18n::DeeplApi::Pro
+                    chemsafe_i18n::DeeplApi::Pro
                 } else {
-                    sustancias_i18n::DeeplApi::Free
+                    chemsafe_i18n::DeeplApi::Free
                 },
             );
             let mut salida = Vec::new();
@@ -1688,7 +1688,7 @@ fn App() -> Element {
                     parejas,
                     puente: t.puente.as_ref().map(|b| b.nombre.clone()),
                     fuentes: t.fuentes.clone(),
-                    nota: sustancias_i18n::texto_fijo("triple_note", lang).to_string(),
+                    nota: chemsafe_i18n::texto_fijo("triple_note", lang).to_string(),
                     cobertura_limitada: t.cobertura_limitada,
                     revisado: t.revisado,
                 });
@@ -1703,11 +1703,11 @@ fn App() -> Element {
         // render y dejaría el tema sin aplicar. La preferencia se sincroniza
         // después, solo para el icono del botón.
         dioxus::document::eval(
-            "try{var p=localStorage.getItem('sustancias-theme')||'auto';var h=new Date().getHours();var t=p==='auto'?(h>=7&&h<19?'light':'dark'):p;document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}",
+            "try{var p=localStorage.getItem('chemsafe-theme')||'auto';var h=new Date().getHours();var t=p==='auto'?(h>=7&&h<19?'light':'dark'):p;document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}",
         );
         spawn(async move {
             let mut evaluar = dioxus::document::eval(
-                "(function(){try{return localStorage.getItem('sustancias-theme')||'auto'}catch(e){return 'auto'}})()",
+                "(function(){try{return localStorage.getItem('chemsafe-theme')||'auto'}catch(e){return 'auto'}})()",
             );
             if let Ok(valor) = evaluar.recv::<serde_json::Value>().await {
                 if !tema_tocador() {
@@ -1724,7 +1724,7 @@ fn App() -> Element {
         let o = opciones();
         let sel = output_lang();
         let pais_lang = core::country_language(&selected_id().unwrap_or_default());
-        let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
+        let lang = chemsafe_i18n::idioma_efectivo(&sel, pais_lang);
         let contraste = if o.high_contrast { "high" } else { "normal" };
         let movimiento = if o.reduce_motion { "reduce" } else { "auto" };
         dioxus::document::eval(&format!(
@@ -1974,7 +1974,7 @@ fn App() -> Element {
                         tema_tocador.set(true);
                         theme.set(nuevo.to_string());
                         dioxus::document::eval(&format!(
-                            "try{{document.documentElement.dataset.theme={:?};localStorage.setItem('sustancias-theme',{:?});}}catch(e){{}}",
+                            "try{{document.documentElement.dataset.theme={:?};localStorage.setItem('chemsafe-theme',{:?});}}catch(e){{}}",
                             efectivo, nuevo
                         ));
                     },
@@ -2004,7 +2004,7 @@ fn App() -> Element {
                     onclick: move |_| legal_abierto.set(!legal_abierto()),
                     span { class: "panel-icono", dangerous_inner_html: "{icon(\"book\", \"ico ico-lg\")}" }
                     span { "{txt(\"legal_details_summary\", lang_ui)}" }
-                    span { class: "badge", "{sustancias_i18n::texto_fijo_fmt(\"norms_count\", lang_ui, &[(\"n\", &n_normas)])}" }
+                    span { class: "badge", "{chemsafe_i18n::texto_fijo_fmt(\"norms_count\", lang_ui, &[(\"n\", &n_normas)])}" }
                 }
                 if legal_abierto() {
                     div { class: "panel-cabecera",
@@ -2015,7 +2015,7 @@ fn App() -> Element {
                             p { "{txt(\"legal_sub\", lang_ui)}" }
                         }
                     }
-                    span { class: "badge", "{sustancias_i18n::texto_fijo_fmt(\"norms_count\", lang_ui, &[(\"n\", &n_normas)])}" }
+                    span { class: "badge", "{chemsafe_i18n::texto_fijo_fmt(\"norms_count\", lang_ui, &[(\"n\", &n_normas)])}" }
                     button {
                         class: "boton boton-secundario",
                         onclick: move |_| legal_cmp_open.set(true),
@@ -2141,7 +2141,7 @@ fn App() -> Element {
                 div { class: "legal-lista",
                     if !portals.is_empty() {
                         div { class: "portales",
-                            p { class: "lista-titulo", "{sustancias_i18n::texto_fijo_fmt(\"portals_title\", lang_ui, &[(\"pais\", country.nombre.as_str())])}" }
+                            p { class: "lista-titulo", "{chemsafe_i18n::texto_fijo_fmt(\"portals_title\", lang_ui, &[(\"pais\", country.nombre.as_str())])}" }
                             for p in portals.iter() {
                                 a { href: "{p.url}", target: "_blank", rel: "noopener noreferrer",
                                     dangerous_inner_html: "{icon(\"link\", \"ico\")}" }
@@ -2193,7 +2193,7 @@ fn App() -> Element {
                             }
                         }
                     }
-                    h4 { class: "leyenda-grupo", "{sustancias_i18n::texto_fijo_fmt(\"national_legislation_title\", lang_ui, &[(\"pais\", country.nombre.as_str())])}" }
+                    h4 { class: "leyenda-grupo", "{chemsafe_i18n::texto_fijo_fmt(\"national_legislation_title\", lang_ui, &[(\"pais\", country.nombre.as_str())])}" }
                     for i in visible_instruments.iter() {
                         div { class: "norma",
                             h4 { "{i.titulo}" }
@@ -2497,7 +2497,7 @@ fn App() -> Element {
                         if cameo_visible().is_empty() && triple_visible().is_empty() {
                             span { class: "badge badge-suave", "{txt(\"add_substances_badge\", lang_ui)}" }
                         } else {
-                            span { class: "badge badge-ok", "{sustancias_i18n::texto_fijo_fmt(\"compare_counts\", lang_ui, &[(\"n\", &cameo_visible().len().to_string()), (\"m\", &triple_visible().len().to_string()), (\"t\", &combinaciones3(multi_items.len()).to_string())])}" }
+                            span { class: "badge badge-ok", "{chemsafe_i18n::texto_fijo_fmt(\"compare_counts\", lang_ui, &[(\"n\", &cameo_visible().len().to_string()), (\"m\", &triple_visible().len().to_string()), (\"t\", &combinaciones3(multi_items.len()).to_string())])}" }
                         }
                         if !multi_items.is_empty() {
                             button {
@@ -2581,7 +2581,7 @@ fn App() -> Element {
                         if let Some(textos) = perfil.secciones.get("Reactivity Profile") {
                             div { class: "interaccion cameo",
                                 div { class: "interaccion-cabecera",
-                                    strong { "{sustancias_i18n::texto_fijo_fmt(\"reactivity_prefix\", lang_ui, &[(\"nombre\", nombre.as_str())])}" }
+                                    strong { "{chemsafe_i18n::texto_fijo_fmt(\"reactivity_prefix\", lang_ui, &[(\"nombre\", nombre.as_str())])}" }
                                     span { class: "badge badge-suave", "PubChem" }
                                 }
                                 p { class: "multi-nota", "{txt(\"pubchem_source_note\", lang_ui)}" }
@@ -2684,7 +2684,7 @@ fn App() -> Element {
                                     }
                                     if let Some(puente) = &t.puente {
                                         p { class: "multi-nota",
-                                            "{sustancias_i18n::texto_fijo_fmt(\"bridge_pattern\", lang_ui, &[(\"puente\", puente.as_str())])}"
+                                            "{chemsafe_i18n::texto_fijo_fmt(\"bridge_pattern\", lang_ui, &[(\"puente\", puente.as_str())])}"
                                         }
                                     }
                                     if t.cobertura_limitada {
@@ -2695,10 +2695,10 @@ fn App() -> Element {
                                     }
                                     for r in t.reglas.iter() {
                                         div { class: "regla-ternaria",
-                                            strong { "{sustancias_i18n::texto_fijo_fmt(\"rule_badge\", lang_ui, &[(\"titulo\", r.titulo.as_str())])}" }
+                                            strong { "{chemsafe_i18n::texto_fijo_fmt(\"rule_badge\", lang_ui, &[(\"titulo\", r.titulo.as_str())])}" }
                                             p { class: "multi-nota", "{r.descripcion}" }
-                                            p { class: "multi-nota", "{sustancias_i18n::texto_fijo_fmt(\"rule_conditions\", lang_ui, &[(\"condiciones\", r.condiciones.as_str())])}" }
-                                            p { class: "multi-nota", "{sustancias_i18n::texto_fijo_fmt(\"rule_hazards\", lang_ui, &[(\"peligros\", &r.peligros.join(\", \"))])}" }
+                                            p { class: "multi-nota", "{chemsafe_i18n::texto_fijo_fmt(\"rule_conditions\", lang_ui, &[(\"condiciones\", r.condiciones.as_str())])}" }
+                                            p { class: "multi-nota", "{chemsafe_i18n::texto_fijo_fmt(\"rule_hazards\", lang_ui, &[(\"peligros\", &r.peligros.join(\", \"))])}" }
                                             details { class: "citas",
                                                 summary { "{txt(\"rule_source_summary\", lang_ui)}" }
                                                 ul { class: "lista",
@@ -2727,7 +2727,7 @@ fn App() -> Element {
                             class: "aviso aviso-ternario",
                             aria_label: "{txt(\"ternary_warning_aria\", lang_ui)}",
                             span { dangerous_inner_html: "{icon(\"alert\", \"ico\")}" }
-                            span { "{sustancias_i18n::texto_fijo_count(\"multi_substance_warning\", lang_ui, multi_items.len())}" }
+                            span { "{chemsafe_i18n::texto_fijo_count(\"multi_substance_warning\", lang_ui, multi_items.len())}" }
                         }
                     }
                     p { class: "multi-nota", "{txt(\"interactions_warning\", lang_ui)}" }
@@ -2795,10 +2795,10 @@ fn App() -> Element {
                             }
                             span { class: "ident", "{s.palabra_advertencia}" }
                             if !s.fecha_verificacion.is_empty() {
-                                span { class: "ident", "{sustancias_i18n::texto_fijo_fmt(\"verified_date\", lang_ui, &[(\"fecha\", s.fecha_verificacion.as_str())])}" }
+                                span { class: "ident", "{chemsafe_i18n::texto_fijo_fmt(\"verified_date\", lang_ui, &[(\"fecha\", s.fecha_verificacion.as_str())])}" }
                             }
                             if !s.verificado_por.is_empty() {
-                                span { class: "ident", "{sustancias_i18n::texto_fijo_fmt(\"verified_by\", lang_ui, &[(\"quien\", s.verificado_por.as_str())])}" }
+                                span { class: "ident", "{chemsafe_i18n::texto_fijo_fmt(\"verified_by\", lang_ui, &[(\"quien\", s.verificado_por.as_str())])}" }
                             }
                         }
                         if s.estado == "online" && !s.completa {
@@ -3120,7 +3120,7 @@ fn App() -> Element {
                             class: "boton boton-secundario",
                             onclick: move |_| {
                                 #[cfg(not(target_arch = "wasm32"))]
-                                abrir_issue("Feedback sobre Sustancias Peligrosas", "Cuéntanos qué funciona mal o qué te gustaría mejorar:");
+                                abrir_issue("Feedback sobre ChemSafe", "Cuéntanos qué funciona mal o qué te gustaría mejorar:");
                             },
                             "{txt(\"feedback_button\", lang_ui)}"
                         }
@@ -3189,7 +3189,7 @@ fn App() -> Element {
                                     move |_| {
                                         #[cfg(not(target_arch = "wasm32"))]
                                         {
-                                            let _ = sustancias_storage::delete_document(&id);
+                                            let _ = chemsafe_storage::delete_document(&id);
                                         }
                                         guardados.set(cargar_guardados());
                                     }
@@ -3245,7 +3245,7 @@ fn App() -> Element {
                         let detalles = feedback_texto().trim().to_string();
                         if titulo.is_empty() || detalles.is_empty() { return; }
                         let cuerpo = format!(
-                            "## Tipo\n{}\n\n## Descripción\n{}\n\n## Contexto automatico\n- Pais: {}\n- Idioma interfaz: {}\n- Busqueda actual: {}\n- Plataforma: {}\n\n---\nReporte generado automaticamente por Sustancias Peligrosas.",
+                            "## Tipo\n{}\n\n## Descripción\n{}\n\n## Contexto automatico\n- Pais: {}\n- Idioma interfaz: {}\n- Busqueda actual: {}\n- Plataforma: {}\n\n---\nReporte generado automaticamente por ChemSafe.",
                             tipo, detalles, country.nombre, lang_ui, query(),
                             if cfg!(target_arch = "wasm32") { "Web" } else { "Nativa" }
                         );

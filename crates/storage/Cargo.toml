@@ -1,5 +1,5 @@
 [package]
-name = "sustancias-storage"
+name = "chemsafe-storage"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -13,4 +13,4 @@ Disallow: /
 User-agent: Google-Extended
 Disallow: /
 
-Sitemap: https://carlosantonioaceajimenezcd.github.io/sustancias-peligrosas/sitemap.xml
+Sitemap: https://carlosantonioaceajimenezcd.github.io/chemsafe/sitemap.xml

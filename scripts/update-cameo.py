@@ -17,7 +17,7 @@ CHECK = DATA / "cameo_check.json"
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "sustancias-peligrosas/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "chemsafe/1.0"})
     with urllib.request.urlopen(req, timeout=40) as r:
         return r.read().decode("utf-8", "ignore")
 

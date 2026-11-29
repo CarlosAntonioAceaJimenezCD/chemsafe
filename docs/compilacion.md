@@ -1,6 +1,6 @@
 # Compilación por plataforma
 
-Un solo código (Rust + Dioxus) para todas las plataformas. El crate se llama `sustancias-web` por razones históricas, pero es multiplataforma.
+Un solo código (Rust + Dioxus) para todas las plataformas. El crate se llama `chemsafe-web` por razones históricas, pero es multiplataforma.
 
 ## Requisitos comunes
 
@@ -8,7 +8,7 @@ Un solo código (Rust + Dioxus) para todas las plataformas. El crate se llama `s
 - target WebAssembly: `rustup target add wasm32-unknown-unknown`.
 - Opcional: `dioxus-cli` (`dx`) para serve/bundle: `cargo install dioxus-cli --locked` o el instalador precompilado de https://dioxus.dev/install.sh.
 
-Features del crate `sustancias-web`:
+Features del crate `chemsafe-web`:
 
 | Feature | Plataforma |
 |---|---|
@@ -19,7 +19,7 @@ Features del crate `sustancias-web`:
 ## Web (ya en GitHub Pages)
 
 ```bash
-cargo build -p sustancias-web --target wasm32-unknown-unknown --release
+cargo build -p chemsafe-web --target wasm32-unknown-unknown --release
 # Para generar el sitio completo:
 dx build --release
 ```
@@ -47,8 +47,8 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
 Compilación:
 
 ```bash
-cargo build -p sustancias-web --features desktop --release
-# binario: target/release/sustancias-web
+cargo build -p chemsafe-web --features desktop --release
+# binario: target/release/chemsafe-web
 ```
 
 Esta máquina ya tiene `webkit2gtk-4.1`, por lo que el build de Linux es viable aquí.
@@ -62,8 +62,8 @@ Como la compilación cruzada desde Linux es problemática, existe `installers/wi
 ### Compilación manual en Windows (MSVC + WebView2):
 
 ```powershell
-cargo build -p sustancias-web --features desktop --release
-# binario: target\release\sustancias-web.exe
+cargo build -p chemsafe-web --features desktop --release
+# binario: target\release\chemsafe-web.exe
 ```
 
 Requisitos: Visual Studio Build Tools con carga de C++ (MSVC) y WebView2 Runtime (incluido con Edge en Windows 10/11).
@@ -95,7 +95,7 @@ export PATH="$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
 ```bash
 cargo ndk -t arm64-v8a -t armeabi-v7a \
   -o ./target/android/jniLibs \
-  build -p sustancias-web --features mobile --release
+  build -p chemsafe-web --features mobile --release
 
 # Con Dioxus CLI (genera el APK y lo instala en el emulador):
 dx build --platform android --release
@@ -111,7 +111,7 @@ macOS e iOS requieren obligatoriamente una máquina Apple con Xcode:
 
 ```bash
 rustup target add aarch64-apple-darwin aarch64-apple-ios-sim
-cargo build -p sustancias-web --features desktop --release   # macOS
+cargo build -p chemsafe-web --features desktop --release   # macOS
 dx build --platform ios --release                            # iOS
 ```
 
@@ -123,7 +123,7 @@ No se puede compilar desde Linux.
 |---|---|---|
 | Web (WASM) | `cargo check --target wasm32-unknown-unknown` | ✅ OK |
 | Nativo Linux | `cargo check --features desktop` | ✅ OK |
-| Nativo Linux (binario) | `cargo build --features desktop --release` | ✅ **Compilado**: ELF x86-64 de 13 MB en `target/release/sustancias-web` (`xdotool` ya estaba instalado y aporta `libxdo.so`) |
+| Nativo Linux (binario) | `cargo build --features desktop --release` | ✅ **Compilado**: ELF x86-64 de 13 MB en `target/release/chemsafe-web` (`xdotool` ya estaba instalado y aporta `libxdo.so`) |
 | Android (targets) | `rustup target add ...` | ✅ 4 targets instalados |
 | Android (check) | `cargo check --features mobile --target aarch64-linux-android` | ❌ falta `aarch64-linux-android-clang` (NDK) |
 | Android (APK) | — | ❌ sin `ANDROID_HOME`/NDK ni `cargo-ndk` |
@@ -144,4 +144,4 @@ Los targets instalados son: `aarch64-linux-android`, `armv7-linux-androideabi`, 
 
 ## Caché offline
 
-El módulo `sustancias-storage` solo entra en las compilaciones nativas (`cfg(not(target_arch = "wasm32"))`). La web no incluye almacenamiento ni cliente HTTP nativo.
+El módulo `chemsafe-storage` solo entra en las compilaciones nativas (`cfg(not(target_arch = "wasm32"))`). La web no incluye almacenamiento ni cliente HTTP nativo.

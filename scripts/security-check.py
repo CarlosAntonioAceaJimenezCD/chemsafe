@@ -10,7 +10,7 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8766/sustancias-peligrosas/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8766/chemsafe/"
 RONDAS = int(sys.argv[2]) if len(sys.argv) > 2 else 20
 
 VECTORES = [
