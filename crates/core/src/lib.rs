@@ -1626,8 +1626,6 @@ pub fn substance_from_pubchem_view(
         });
     }
 
-    let _ = safety;
-
     Substance {
         id: format!("online-{}", base.cid),
         nombre: nombre_mostrado,
@@ -1651,6 +1649,7 @@ pub fn substance_from_pubchem_view(
         pdf_nombre: String::new(),
         palabra_advertencia: "Consultar FDS".to_string(),
         secciones,
+        completa: true,
     }
 }
 
