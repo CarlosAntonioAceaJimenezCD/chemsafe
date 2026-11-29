@@ -163,16 +163,15 @@ pub fn detect_formula(query: &str) -> Option<String> {
         return None;
     }
     let b = q.as_bytes();
-    if !b[0].is_ascii_uppercase() {
-        return None;
-    }
     let mut i = 0;
     let mut simbolos = 0;
     let mut profundidad: i32 = 0;
+    let mut simbolos_grupo: Vec<usize> = Vec::new();
     while i < b.len() {
         match b[i] {
             c if c.is_ascii_uppercase() => {
                 simbolos += 1;
+                if let Some(n) = simbolos_grupo.last_mut() { *n += 1; }
                 i += 1;
                 if i < b.len() && b[i].is_ascii_lowercase() {
                     i += 1;
@@ -183,16 +182,15 @@ pub fn detect_formula(query: &str) -> Option<String> {
             }
             b'(' => {
                 profundidad += 1;
+                simbolos_grupo.push(0);
                 i += 1;
-                while i < b.len() && b[i].is_ascii_digit() {
-                    i += 1;
-                }
             }
             b')' => {
-                if profundidad == 0 {
+                if profundidad == 0 || simbolos_grupo.last() == Some(&0) {
                     return None;
                 }
                 profundidad -= 1;
+                simbolos_grupo.pop();
                 i += 1;
                 while i < b.len() && b[i].is_ascii_digit() {
                     i += 1;
@@ -244,6 +242,9 @@ pub fn corregir_tildes(nombre: &str) -> String {
     nombre.split_whitespace().map(|palabra| {
         let clave = normalize(palabra.trim_matches(|c: char| !c.is_alphanumeric()));
         if let Some((_, corregida)) = CORRECCIONES.iter().find(|(c, _)| *c == clave) {
+            let prefijo: String = palabra.chars()
+                .take_while(|c| !c.is_alphanumeric())
+                .collect();
             let sufijo: String = palabra.chars().rev()
                 .take_while(|c| !c.is_alphanumeric())
                 .collect::<Vec<_>>().into_iter().rev().collect();
@@ -256,7 +257,7 @@ pub fn corregir_tildes(nombre: &str) -> String {
             } else {
                 corregida.to_string()
             };
-            format!("{}{}", corregida, sufijo)
+            format!("{}{}{}", prefijo, corregida, sufijo)
         } else {
             palabra.to_string()
         }
@@ -286,7 +287,7 @@ pub fn english(query: &str) -> String {
     }
     let mut frase = palabras.join(" ");
     if es_acid && !frase.split_whitespace().any(|p| p == "acid") {
-        frase = format!("{} acid", frase);
+        frase = format!("{} acid", frase).trim().to_string();
     }
     frase
 }
@@ -398,7 +399,8 @@ fn distancia_hasta(a: &str, b: &str, max: usize) -> Option<usize> {
         }
         std::mem::swap(&mut anterior, &mut actual);
     }
-    Some(anterior[b.len()])
+    let distancia = anterior[b.len()];
+    if distancia > max { None } else { Some(distancia) }
 }
 
 /// Sugiere números CAS cercanos al texto escrito (a distancia <= 2).

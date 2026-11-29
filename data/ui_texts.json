@@ -1272,5 +1272,19 @@
     "fr": "Ce résumé regroupe les prédictions par paire de NOAA/EPA CAMEO. CAMEO ne prédit pas les réactions simultanées de trois substances : l'absence de dangers deux à deux ne prouve pas que le mélange est sûr. Vérifiez auprès de sources officielles et d’un professionnel.",
     "de": "Diese Zusammenfassung fasst die paarweisen NOAA/EPA CAMEO-Vorhersagen zusammen. CAMEO sagt keine gleichzeitigen Reaktionen von drei Substanzen voraus: Das Fehlen paarweiser Gefahren beweist nicht, dass die Mischung sicher ist. Überprüfen Sie dies bei offiziellen Quellen und einem Fachmann.",
     "it": "Questo riepilogo aggrega le previsioni a coppie CAMEO NOAA/EPA. CAMEO non prevede reazioni simultanee di tre sostanze: l'assenza di pericoli a coppie non dimostra che la miscela sia sicura. Verificare con fonti ufficiali e un professionista."
+  },
+  "add_not_found": {
+    "es": "No se encontró esa sustancia. Busca primero en la base de datos oficial.",
+    "en": "No such substance was found. Search the official database first.",
+    "fr": "Aucune substance de ce type n’a été trouvée. Recherchez d'abord dans la base de données officielle.",
+    "de": "Eine solche Substanz wurde nicht gefunden. Durchsuchen Sie zunächst die offizielle Datenbank.",
+    "it": "Non è stata trovata alcuna sostanza del genere. Cerca prima nel database ufficiale."
+  },
+  "country_sources_title": {
+    "es": "Fuentes oficiales del país",
+    "en": "Official sources of the country",
+    "fr": "Sources officielles du pays",
+    "de": "Offizielle Quellen des Landes",
+    "it": "Fonti ufficiali del paese"
   }
 }

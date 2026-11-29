@@ -810,9 +810,9 @@ fn url_issue(titulo: &str, cuerpo: &str) -> String {
 /// Copia un identificador al portapapeles del documento de la app.
 fn copiar_al_portapapeles(texto: &str) {
     dioxus::document::eval(&format!(
-        "(function(){{var t={:?};function fallback(){{var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{{document.execCommand('copy');}}catch(e){{}}document.body.removeChild(a);}}\
+        "(function(){{var t={};function fallback(){{var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{{document.execCommand('copy');}}catch(e){{}}document.body.removeChild(a);}}\
          if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(t).catch(fallback);}}else{{fallback();}}}})()",
-        texto
+        serde_json::to_string(texto).unwrap_or_else(|_| "\"\"".to_string())
     ));
 }
 
@@ -1096,6 +1096,7 @@ fn App() -> Element {
     let mut filter: Signal<String> = use_signal(|| "todos".to_string());
     let mut selected_substance: Signal<Option<String>> = use_signal(|| None);
     let mut multi_input: Signal<String> = use_signal(String::new);
+    let mut anadir_error: Signal<bool> = use_signal(|| false);
     let mut escenario: Signal<String> = use_signal(|| "ambiente".to_string());
     let mut multi_ids: Signal<Vec<(String, String, String)>> = use_signal(Vec::new);
     let mut norma: Signal<Option<(String, String, String, String, String)>> = use_signal(|| None);
@@ -1107,9 +1108,11 @@ fn App() -> Element {
     let mut boe_resultados: Signal<Vec<core::BoeNorm>> = use_signal(Vec::new);
     let mut boe_cargando: Signal<bool> = use_signal(|| false);
     let mut boe_termino: Signal<String> = use_signal(String::new);
+    let mut boe_query: Signal<String> = use_signal(String::new);
     let mut boe_id: Signal<u64> = use_signal(|| 0);
     let mut output_lang: Signal<String> = use_signal(|| "es".to_string());
     let mut theme: Signal<String> = use_signal(|| "auto".to_string());
+    let mut tema_tocador: Signal<bool> = use_signal(|| false);
     let mut feedback_tipo: Signal<String> = use_signal(|| "Sugerencia".to_string());
     let mut feedback_titulo: Signal<String> = use_signal(String::new);
     let mut feedback_texto: Signal<String> = use_signal(String::new);
@@ -1117,6 +1120,7 @@ fn App() -> Element {
     let mut mostrar_estrella: Signal<bool> = use_signal(|| false);
     let mut cameo_visible: Signal<Vec<CameoVisible>> = use_signal(Vec::new);
     let mut triple_visible: Signal<Vec<TripleVisible>> = use_signal(Vec::new);
+    let mut ficha_gen: Signal<u64> = use_signal(|| 0);
     let mut pares_gen: Signal<u64> = use_signal(|| 0);
     let mut ternas_gen: Signal<u64> = use_signal(|| 0);
     let mut estrella_cerrada: Signal<bool> = use_signal(estrella_cerrada_guardada);
@@ -1128,7 +1132,7 @@ fn App() -> Element {
     let country = selected_id()
         .and_then(|id| core::country_by_id(&id))
         .unwrap_or_else(|| countries[0].clone());
-    let lang = if country.idioma == "en" { "en" } else { "es" };
+    let lang = core::country_language(&country.id);
     let lang_ui = sustancias_i18n::idioma_efectivo(&output_lang(), lang);
     let chosen = selected_id().is_some();
 
@@ -1149,6 +1153,11 @@ fn App() -> Element {
         .filter(|s| s.oficial && s.pais == "internacional")
         .cloned()
         .collect();
+    let country_sources: Vec<core::Source> = all_sources
+        .iter()
+        .filter(|s| s.oficial && s.pais == country.id)
+        .cloned()
+        .collect();
     let portals = core::portals_for(&country.id);
     // Organizaciones regionales del país: solo se incluyen si tienen normativa
     // oficial verificada (p. ej. UE o Comunidad Andina).
@@ -1167,7 +1176,15 @@ fn App() -> Element {
         .iter()
         .filter(|i| filter() == "todos" || i.tema == filter())
         .collect();
-    let n_normas = (visible_instruments.len() + international_sources.len() + org_count).to_string();
+    let n_normas = (
+        visible_instruments.len()
+            + international_sources
+                .iter()
+                .filter(|s| filter() == "todos" || s.tema == filter())
+                .count()
+            + org_count
+    )
+    .to_string();
     let multi_items = multi_ids();
 
     // Límites de exposición de NIOSH para la sustancia mostrada.
@@ -1219,6 +1236,13 @@ fn App() -> Element {
         .collect();
 
     let mut buscar_pubchem = move |texto: String, lang: String| {
+        let lang = if lang.trim().eq_ignore_ascii_case("auto") {
+            lang_ui.to_string()
+        } else {
+            lang
+        };
+        // Limpiar la ficha anterior al iniciar una búsqueda nueva.
+        online_ficha.set(None);
         if texto.trim().len() < 2 || !core::es_consulta_valida(&texto) {
             busqueda_id += 1; // cancela cualquier petición en vuelo
             online_resultados.set(Vec::new());
@@ -1289,7 +1313,7 @@ fn App() -> Element {
                                         break;
                                     }
                                 }
-                                Err(_) => online_error_red.set(true),
+                                Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
                             }
                         }
                         if !cids.is_empty() {
@@ -1304,7 +1328,7 @@ fn App() -> Element {
                         );
                         match http_get_json(&url).await {
                             Ok(v) => cids = cids_de(v),
-                            Err(_) => online_error_red.set(true),
+                            Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
                         }
                         if !cids.is_empty() {
                             nota = format!(
@@ -1333,7 +1357,7 @@ fn App() -> Element {
                                             break;
                                         }
                                     }
-                                    Err(_) => online_error_red.set(true),
+                                    Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
                                 }
                             }
                             if !cids.is_empty() {
@@ -1363,7 +1387,7 @@ fn App() -> Element {
                         )
                         .ok(),
                         Err(_) => {
-                            online_error_red.set(true);
+                            if id == busqueda_id() { online_error_red.set(true); }
                             None
                         },
                     };
@@ -1379,7 +1403,7 @@ fn App() -> Element {
                     )
                     .unwrap_or_default(),
                     Err(_) => {
-                        online_error_red.set(true);
+                        if id == busqueda_id() { online_error_red.set(true); }
                         Vec::new()
                     },
                 };
@@ -1423,9 +1447,10 @@ fn App() -> Element {
         let items = multi_ids();
         let clave = opciones().deepl_key.clone();
         let pro = opciones().deepl_pro;
+        let deepl_activo = opciones().deepl_enabled;
         spawn(async move {
             let traductor = sustancias_i18n::Cadena::con_configuracion(
-                if clave.trim().is_empty() { None } else { Some(clave) },
+                if !deepl_activo || clave.trim().is_empty() { None } else { Some(clave) },
                 if pro {
                     sustancias_i18n::DeeplApi::Pro
                 } else {
@@ -1475,6 +1500,7 @@ fn App() -> Element {
         let items = multi_ids();
         let clave = opciones().deepl_key.clone();
         let pro = opciones().deepl_pro;
+        let deepl_activo = opciones().deepl_enabled;
 
         // Un mismo CAS con distinto CID no cuenta como sustancia distinta.
         let mut vistos = std::collections::HashSet::new();
@@ -1508,7 +1534,7 @@ fn App() -> Element {
 
         spawn(async move {
             let traductor = sustancias_i18n::Cadena::con_configuracion(
-                if clave.trim().is_empty() { None } else { Some(clave) },
+                if !deepl_activo || clave.trim().is_empty() { None } else { Some(clave) },
                 if pro {
                     sustancias_i18n::DeeplApi::Pro
                 } else {
@@ -1558,8 +1584,10 @@ fn App() -> Element {
                 "(function(){try{return localStorage.getItem('sustancias-theme')||'auto'}catch(e){return 'auto'}})()",
             );
             if let Ok(valor) = evaluar.recv::<serde_json::Value>().await {
-                if let Some(preferencia) = valor.as_str() {
-                    theme.set(preferencia.to_string());
+                if !tema_tocador() {
+                    if let Some(preferencia) = valor.as_str() {
+                        theme.set(preferencia.to_string());
+                    }
                 }
             }
         });
@@ -1585,8 +1613,7 @@ fn App() -> Element {
                   e.preventDefault();var el=document.getElementById('buscador-principal');
                   if(el){el.focus();el.select();}
                 } else if(e.key==='Escape'){
-                  var boton=document.querySelector('.overlay .cerrar');
-                  if(boton){boton.click();}
+                  document.querySelectorAll('.overlay .cerrar').forEach(function(b){b.click();});
                 }
               });})()"#,
         );
@@ -1638,11 +1665,13 @@ fn App() -> Element {
                                         boe_id += 1;
                                         boe_cargando.set(false);
                                         boe_termino.set(String::new());
+                                        boe_query.set(String::new());
                                         online_resultados.set(Vec::new());
                                         online_cargando.set(false);
                                         online_error_red.set(false);
                                         busqueda_id += 1;
                                         online_ficha.set(None);
+                                        ficha_gen += 1;
                                         multi_ids.set(Vec::new());
                                     }
                                 },
@@ -1885,13 +1914,16 @@ fn App() -> Element {
                             span { class: "buscador-icono", dangerous_inner_html: "{icon(\"search\", \"ico\")}" }
                             input {
                                 placeholder: "{txt(\"boe_search_placeholder\", lang_ui)}",
+                                value: "{boe_query()}",
                                 oninput: move |e| {
+                                    boe_query.set(e.value());
                                     boe_id += 1;
                                     let id = boe_id();
                                     let value = e.value();
                                     if value.trim().len() < 3 {
                                         boe_resultados.set(Vec::new());
                                         boe_termino.set(String::new());
+                                        boe_query.set(String::new());
                                         boe_cargando.set(false);
                                         return;
                                     }
@@ -1906,6 +1938,7 @@ fn App() -> Element {
                                     if palabras.is_empty() {
                                         boe_resultados.set(Vec::new());
                                         boe_termino.set(String::new());
+                                        boe_query.set(String::new());
                                         boe_cargando.set(false);
                                         return;
                                     }
@@ -1986,6 +2019,15 @@ fn App() -> Element {
                         }
                     }
                     h4 { class: "leyenda-grupo", "{txt(\"international_section_title\", lang_ui)}" }
+                    if !country_sources.is_empty() {
+                        p { class: "lista-titulo", "{txt(\"country_sources_title\", lang_ui)}" }
+                        for s in country_sources.iter().filter(|s| filter() == "todos" || s.tema == filter()) {
+                            div { class: "norma",
+                                h4 { "{s.titulo}" }
+                                a { href: "{s.url}", target: "_blank", "{s.url}" }
+                            }
+                        }
+                    }
                     for s in international_sources.iter().filter(|s| filter() == "todos" || s.tema == filter()) {
                         div { class: "norma",
                             h4 { "{s.titulo}" }
@@ -2176,7 +2218,14 @@ fn App() -> Element {
                     for s in results.iter() {
                         button {
                             class: if selected_substance() == Some(s.id.clone()) { "resultado activo" } else { "resultado" },
-                            onclick: { let id = s.id.clone(); move |_| selected_substance.set(Some(id.clone())) },
+                            onclick: {
+                                    let id = s.id.clone();
+                                    move |_| {
+                                        online_ficha.set(None);
+                                        ficha_gen += 1;
+                                        selected_substance.set(Some(id.clone()));
+                                    }
+                                },
                             "{s.nombre} · {s.cas}"
                         }
                     }
@@ -2246,7 +2295,7 @@ fn App() -> Element {
                         for p in online_resultados().iter() {
                             div { class: "online-resultado",
                                 div {
-                                    strong { "{nombre_visible(p, &output_lang())}" }
+                                    strong { "{nombre_visible(p, lang_ui)}" }
                                     span { class: "online-meta", "CID {p.cid} · {p.molecular_formula} · {p.molecular_weight} g/mol" }
                                     if !p.nota.is_empty() {
                                         p { class: "online-nota", "{p.nota}" }
@@ -2257,10 +2306,13 @@ fn App() -> Element {
                                         class: "boton",
                                         onclick: {
                                             let compuesto = p.clone();
-                                            let lang = output_lang();
+                                            let l = lang_ui.to_string();
                                             move |_| {
                                                 let c = compuesto.clone();
-                                                let l = lang.clone();
+                                                let g = {
+                                                    ficha_gen += 1;
+                                                    ficha_gen()
+                                                };
                                                 online_ficha.set(Some(core::substance_from_pubchem(&c)));
                                                 spawn(async move {
                                                     let url = format!(
@@ -2268,6 +2320,7 @@ fn App() -> Element {
                                                         c.cid
                                                     );
                                                     if let Ok(view) = http_get_json(&url).await {
+                                                        if g != ficha_gen() { return; }
                                                         online_ficha.set(Some(
                                                             core::substance_from_pubchem_view(&c, &view, &l),
                                                         ));
@@ -2281,7 +2334,7 @@ fn App() -> Element {
                                         class: "boton boton-secundario",
                                         onclick: {
                                             let cid = p.cid;
-                                            let nombre = nombre_visible(&p, &output_lang());
+                                            let nombre = nombre_visible(&p, lang_ui);
                                             let cas = p.cas.clone();
                                             move |_| {
                                                 let mut items = multi_ids();
@@ -2343,22 +2396,45 @@ fn App() -> Element {
                             onclick: move |_| {
                                 let texto = multi_input().trim().to_lowercase();
                                 if texto.is_empty() { return; }
-                                let encontrado = online_resultados()
-                                    .into_iter()
-                                    .find(|p| p.title.to_lowercase().contains(&texto));
-                                if let Some(p) = encontrado {
+                                let mut encontrado: Option<(String, String, String)> = None;
+                                for p in online_resultados().iter() {
+                                    if p.title.to_lowercase().contains(&texto)
+                                        || nombre_visible(p, lang_ui).to_lowercase().contains(&texto)
+                                    {
+                                        encontrado = Some((
+                                            format!("online-{}", p.cid),
+                                            nombre_visible(p, lang_ui),
+                                            p.cas.clone(),
+                                        ));
+                                        break;
+                                    }
+                                }
+                                if encontrado.is_none() {
+                                    for s in results.iter() {
+                                        if s.nombre.to_lowercase().contains(&texto) {
+                                            encontrado = Some((s.id.clone(), s.nombre.clone(), s.cas.clone()));
+                                            break;
+                                        }
+                                    }
+                                }
+                                if let Some((id, nombre, cas)) = encontrado {
                                     let mut items = multi_ids();
-                                    let id = format!("online-{}", p.cid);
                                     if !items.iter().any(|(x, _, _)| x == &id) {
-                                        items.push((id, p.title.clone(), p.cas.clone()));
+                                        items.push((id, nombre, cas));
                                     }
                                     multi_ids.set(items);
                                     multi_input.set(String::new());
+                                    anadir_error.set(false);
+                                } else {
+                                    anadir_error.set(true);
                                 }
                             },
                             span { dangerous_inner_html: "{icon(\"plus\", \"ico\")}" }
                             "{txt(\"add_button\", lang_ui)}"
                         }
+                    }
+                    if anadir_error() {
+                        p { class: "multi-nota", "{txt(\"add_not_found\", lang_ui)}" }
                     }
                     p { class: "multi-nota", "{escenario_nota}" }
                     div { class: "multi-chips",
@@ -2710,6 +2786,7 @@ fn App() -> Element {
                     h2 { "{titulo}" }
                     p { "{meta}" }
                     pre { class: "norma-texto", "{texto}" }
+                    if !url.trim().is_empty() {
                     div { class: "norma-acciones",
                         a {
                             class: "boton",
@@ -2734,6 +2811,7 @@ fn App() -> Element {
                             span { dangerous_inner_html: "{icon(\"download\", \"ico\")}" }
                             "{txt(\"download_pdf\", lang_ui)}"
                         }
+                    }
                     }
                 }
             }
@@ -3020,7 +3098,7 @@ fn App() -> Element {
                         if titulo.is_empty() || detalles.is_empty() { return; }
                         let cuerpo = format!(
                             "## Tipo\n{}\n\n## Descripción\n{}\n\n## Contexto automatico\n- Pais: {}\n- Idioma interfaz: {}\n- Busqueda actual: {}\n- Plataforma: {}\n\n---\nReporte generado automaticamente por Sustancias Peligrosas.",
-                            tipo, detalles, country.nombre, lang, query(),
+                            tipo, detalles, country.nombre, lang_ui, query(),
                             if cfg!(target_arch = "wasm32") { "Web" } else { "Nativa" }
                         );
                         abrir_issue(&format!("[{}] {}", tipo, titulo), &cuerpo);

@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -141,10 +142,25 @@ pub fn load_options() -> Options {
 /// Guarda las opciones en el directorio de datos de la aplicación.
 pub fn save_options(options: &Options) -> io::Result<()> {
     ensure_dirs()?;
-    fs::write(
-        options_path(),
-        serde_json::to_string_pretty(options).unwrap_or_else(|_| "{}".to_string()),
-    )
+    let datos = serde_json::to_string_pretty(options).unwrap_or_else(|_| "{}".to_string());
+    let destino = options_path();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&destino)?
+            .write_all(datos.as_bytes())?;
+        fs::set_permissions(&destino, fs::Permissions::from_mode(0o600))?;
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(destino, datos)
+    }
 }
 
 /// Lista los documentos guardados para uso sin conexión.
@@ -165,7 +181,8 @@ fn write_index(docs: &[SavedDocument]) -> io::Result<()> {
 
 /// Normaliza un nombre de archivo para evitar caracteres inválidos.
 fn safe_filename(name: &str) -> String {
-    let base = Path::new(name)
+    let normalizado = name.replace('\\', "/");
+    let base = Path::new(&normalizado)
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("documento.pdf");
@@ -180,7 +197,12 @@ fn safe_filename(name: &str) -> String {
     let reservado = ["con", "prn", "aux", "nul", "com1", "com2", "com3", "com4",
         "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4",
         "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"];
-    let stem = limpio.split('.').next().unwrap_or("").to_ascii_lowercase();
+    let stem = limpio
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(['.', ' '])
+        .to_ascii_lowercase();
     if reservado.contains(&stem.as_str()) {
         format!("_{limpio}")
     } else if limpio.is_empty() {
@@ -228,6 +250,7 @@ pub fn downloads_base(options: &Options) -> PathBuf {
     options
         .downloads_dir
         .clone()
+        .filter(|p| !p.as_os_str().is_empty())
         .or_else(dirs::download_dir)
         .unwrap_or_else(|| PathBuf::from("."))
 }
@@ -287,7 +310,7 @@ mod tests {
     #[test]
     fn rutas_y_nombres_hostiles() {
         assert_eq!(safe_filename("../../etc/passwd"), "passwd");
-        assert_eq!(safe_filename("..\\..\\windows\\system32.ini"), ".._.._windows_system32.ini");
+        assert_eq!(safe_filename("..\\..\\windows\\system32.ini"), "system32.ini");
         assert!(!safe_filename("<script>alert(1)</script>.pdf").contains('<'));
         let opciones = Options {
             downloads_dir: Some(PathBuf::from("/tmp/..\\/descargas")),

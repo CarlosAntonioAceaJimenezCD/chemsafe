@@ -72,7 +72,8 @@ jobs:
               "style-src 'self' 'unsafe-inline'; "
               "img-src 'self' data:; "
               "connect-src 'self' https://pubchem.ncbi.nlm.nih.gov "
-              "https://translate.googleapis.com https://www.boe.es; "
+              "https://translate.googleapis.com https://www.boe.es "
+              "https://commonchemistry.cas.org; "
               "font-src 'self' data:; object-src 'none'; base-uri 'self'"
           )
           meta = f'<meta http-equiv="Content-Security-Policy" content="{csp}">'

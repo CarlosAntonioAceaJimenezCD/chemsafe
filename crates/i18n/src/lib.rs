@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
+use std::time::Duration;
 use sustancias_core as core;
 
 /// Catálogo offline de textos fijos de la interfaz (5 idiomas).
@@ -50,7 +51,7 @@ fn normalizar_lang(lang: &str) -> &'static str {
 
 /// Resuelve `auto` al idioma del país; códigos regionales y mayúsculas también.
 pub fn idioma_efectivo(sel: &str, country_lang: &str) -> &'static str {
-    if sel != "auto" {
+    if !sel.trim().eq_ignore_ascii_case("auto") {
         return normalizar_lang(sel);
     }
     normalizar_lang(country_lang)
@@ -79,6 +80,9 @@ pub fn texto_fijo_count(clave: &str, lang: &str, count: usize) -> String {
 pub fn texto_fijo_fmt(clave: &str, lang: &str, vars: &[(&str, &str)]) -> String {
     let mut salida = texto_fijo(clave, lang).to_string();
     for (nombre, valor) in vars {
+        if valor.contains(['{', '}']) {
+            continue;
+        }
         salida = salida.replace(&format!("{{{nombre}}}"), valor);
     }
     salida
@@ -117,6 +121,18 @@ pub trait Translator: Send + Sync {
     }
 }
 
+/// Cliente nativo con timeout para que una traducción no se cuelgue.
+#[cfg(not(target_arch = "wasm32"))]
+fn cliente_nativo() -> &'static reqwest::Client {
+    static CLIENTE: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENTE.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
+}
+
 /// Cliente HTTP único para ambas plataformas.
 ///
 /// Centraliza la diferencia `gloo-net` / `reqwest` que antes estaba duplicada
@@ -139,7 +155,7 @@ impl HttpClient {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            reqwest::get(url)
+            cliente_nativo().get(url)
                 .await
                 .map_err(|e| e.to_string())?
                 .json::<serde_json::Value>()
@@ -168,7 +184,7 @@ impl HttpClient {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            reqwest::Client::new()
+            cliente_nativo()
                 .get(url)
                 .header(nombre, valor)
                 .send()
@@ -285,7 +301,7 @@ impl Translator for LocalDictionary {
 
     async fn translate(&self, texto: &str, destino: &str) -> Option<Traduccion> {
         // El diccionario del core solo traduce al inglés.
-        if destino != "en" {
+        if normalizar_lang(destino) != "en" {
             return None;
         }
         let traducido = core::english(texto);

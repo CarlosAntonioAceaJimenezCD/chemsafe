@@ -182,6 +182,9 @@ fn clave_par(id: &str) -> Option<(u32, u32)> {
     let mut partes = resto.split("-RG");
     let a: u32 = partes.next()?.parse().ok()?;
     let b: u32 = partes.next()?.parse().ok()?;
+    if partes.next().is_some() {
+        return None;
+    }
     Some(if a <= b { (a, b) } else { (b, a) })
 }
 
@@ -691,7 +694,10 @@ pub fn icsc_fuente(cas: &str, lang: &str) -> Fuente {
         },
         None => Fuente {
             titulo: "ICSC - OIT/OMS".to_string(),
-            url: ICSC_LISTADO_URL.to_string(),
+            url: format!(
+                "https://chemicalsafety.ilo.org/dyn/icsc/showcard.listCards3?p_lang={}",
+                icsc_lang(lang)
+            ),
         },
     }
 }
@@ -1095,7 +1101,10 @@ pub fn country_language(id: &str) -> &'static str {
     countries()
         .iter()
         .find(|c| c.id == id)
-        .map(|c| if c.idioma == "en" { "en" } else { "es" })
+        .map(|c| match c.idioma.as_str() {
+            "en" | "fr" | "de" | "it" => c.idioma.as_str(),
+            _ => "es",
+        })
         .unwrap_or("es")
 }
 
@@ -1230,7 +1239,7 @@ impl BoeNorm {
     }
     pub fn fecha_formateada(&self) -> String {
         let f = &self.fecha_actualizacion;
-        if f.len() >= 8 && f.is_ascii() {
+        if f.len() >= 8 && f.is_ascii() && f.as_bytes()[..8].iter().all(u8::is_ascii_digit) {
             format!("{}-{}-{}", &f[0..4], &f[4..6], &f[6..8])
         } else {
             String::new()
@@ -1303,13 +1312,7 @@ pub fn localized_name(synonyms: &[String], lang: &str) -> Option<String> {
             .cloned()
         {
             // Quitar la etiqueta entre corchetes para mostrar solo el nombre.
-            return found.map(|s| {
-                s.split('[')
-                    .next()
-                    .unwrap_or(&s)
-                    .trim()
-                    .to_string()
-            });
+            return found.map(|s| s.replacen(marca, "", 1).trim().to_string());
         }
     }
     None
@@ -1445,7 +1448,8 @@ fn dedup_lineas(lineas: Vec<String>) -> Vec<String> {
     let mut vistas = std::collections::HashSet::new();
     lineas
         .into_iter()
-        .filter(|l| vistas.insert(l.trim().to_string()))
+        .map(|l| l.trim().to_string())
+        .filter(|l| vistas.insert(l.clone()))
         .collect()
 }
 
@@ -1490,7 +1494,7 @@ fn lineas_seccion(sec: Option<&serde_json::Value>, maximo: usize) -> Vec<String>
                 continue;
             }
             let mut texto = textos.join(" ");
-            if texto.len() > 600 {
+            if texto.chars().count() > 600 {
                 let corte = texto
                     .char_indices()
                     .nth(600)
@@ -1665,6 +1669,9 @@ pub fn pdf_filename(url: &str, fallback: &str) -> String {
         .split('?')
         .next()
         .unwrap_or(fallback)
+        .split('#')
+        .next()
+        .unwrap_or(fallback)
         .trim();
     if nombre.is_empty() {
         fallback.to_string()
@@ -1720,11 +1727,16 @@ pub fn analyze_interactions_named(
 ) -> Vec<PairAnalysis> {
     let db = interactions_db();
     let mut results = Vec::new();
+    let mut vistos = std::collections::HashSet::new();
+    let unicos: Vec<&String> = ids
+        .iter()
+        .filter(|id| vistos.insert((*id).clone()))
+        .collect();
 
-    for i in 0..ids.len() {
-        for j in (i + 1)..ids.len() {
-            let a = &ids[i];
-            let b = &ids[j];
+    for i in 0..unicos.len() {
+        for j in (i + 1)..unicos.len() {
+            let a = unicos[i];
+            let b = unicos[j];
             if a == b {
                 continue;
             }
