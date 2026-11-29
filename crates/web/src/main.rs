@@ -792,6 +792,7 @@ fn descargar_documento(
             DocKind::Substance => sustancias_storage::DocumentKind::Substance,
             DocKind::Legislation => sustancias_storage::DocumentKind::Legislation,
         };
+        let correo_feedback = opciones.feedback_email.clone();
         spawn(async move {
             match descargar_nativo(url, titulo, nombre, doc_kind, opciones).await {
                 Ok(_) => {
@@ -801,7 +802,7 @@ fn descargar_documento(
                 Err(e) => {
                     if auto {
                         let _ = enviar_feedback(
-                            &opciones.feedback_email,
+                            &correo_feedback,
                             "Error al descargar documento",
                             &e,
                         );
