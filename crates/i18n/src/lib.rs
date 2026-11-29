@@ -576,3 +576,143 @@ mod tests {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Localización de fichas PubChem (sin dependencias nuevas en core)
+// ---------------------------------------------------------------------------
+
+/// Un código H/P, CAS, InChIKey o SMILES no debe pasar por traducción automática.
+fn es_traducible(texto: &str) -> bool {
+    let t = texto.trim();
+    if t.is_empty() || t.len() > 500 {
+        return false;
+    }
+    if t.starts_with("http") || t.contains("InChI") || t.contains("SMILES") || t.contains("CID:") {
+        return false;
+    }
+    let palabras: Vec<&str> = t.split_whitespace().collect();
+    if palabras.is_empty() {
+        return false;
+    }
+    let codigos = palabras
+        .iter()
+        .filter(|p| {
+            let limpio = p.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+            limpio.len() >= 3
+                && matches!(limpio.chars().next(), Some('H' | 'P' | 'R' | 'E'))
+                && limpio[1..].chars().all(|c| c.is_ascii_digit())
+        })
+        .count();
+    if codigos * 2 >= palabras.len() {
+        return false;
+    }
+    !palabras.iter().all(|p| p.chars().all(|c| !c.is_alphabetic()))
+}
+
+fn recolectar_cadenas(valor: &serde_json::Value, salida: &mut Vec<String>) {
+    match valor {
+        serde_json::Value::String(s) => salida.push(s.clone()),
+        serde_json::Value::Array(a) => {
+            for v in a {
+                recolectar_cadenas(v, salida);
+            }
+        }
+        serde_json::Value::Object(o) => {
+            for v in o.values() {
+                recolectar_cadenas(v, salida);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn reescribir_cadenas(
+    valor: &mut serde_json::Value,
+    traducciones: &mut std::vec::IntoIter<String>,
+) {
+    match valor {
+        serde_json::Value::String(s) => {
+            if let Some(nuevo) = traducciones.next() {
+                *s = nuevo;
+            }
+        }
+        serde_json::Value::Array(a) => {
+            for v in a.iter_mut() {
+                reescribir_cadenas(v, traducciones);
+            }
+        }
+        serde_json::Value::Object(o) => {
+            for v in o.values_mut() {
+                reescribir_cadenas(v, traducciones);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Traduce un lote de textos con una sola petición a Google (sl=auto).
+/// Si el proveedor falla o el número de grupos no coincide, conserva los originales.
+async fn traducir_lote(textos: &[String], destino: &str) -> Vec<String> {
+    let indices: Vec<usize> = textos
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| es_traducible(t))
+        .map(|(i, _)| i)
+        .collect();
+    let mut salida = textos.to_vec();
+    for grupo in indices.chunks(15) {
+        let mut url = format!(
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={}&dt=t",
+            urlencoding::encode(destino)
+        );
+        for &i in grupo {
+            url.push_str(&format!("&q={}", urlencoding::encode(textos[i].trim())));
+        }
+        let datos = match HttpClient::default().get_json(&url).await {
+            Ok(d) => d,
+            Err(_) => continue,
+        };
+        let Some(grupos) = datos.get(0).and_then(|v| v.as_array()) else {
+            continue;
+        };
+        if grupos.len() != grupo.len() {
+            continue;
+        }
+        for (&i, g) in grupo.iter().zip(grupos) {
+            let unido = g
+                .as_array()
+                .map(|frases| {
+                    frases
+                        .iter()
+                        .filter_map(|f| f.get(0).and_then(|v| v.as_str()))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            if !unido.trim().is_empty() {
+                salida[i] = unido.trim().to_string();
+            }
+        }
+    }
+    salida
+}
+
+/// Localiza los 16 apartados de una ficha al idioma dado. Los códigos y
+/// identificadores químicos se conservan literalmente.
+pub async fn localizar_ficha(mut ficha: core::Substance, lang: &str) -> core::Substance {
+    let lang = idioma_efectivo(lang, "es");
+    let Ok(mut secciones) = serde_json::to_value(&ficha.secciones) else {
+        return ficha;
+    };
+    let mut originales = Vec::new();
+    recolectar_cadenas(&secciones, &mut originales);
+    if originales.is_empty() {
+        return ficha;
+    }
+    let traducciones = traducir_lote(&originales, lang).await;
+    reescribir_cadenas(&mut secciones, &mut traducciones.into_iter());
+    if let Ok(nuevas) = serde_json::from_value(secciones) {
+        ficha.secciones = nuevas;
+    }
+    ficha
+}

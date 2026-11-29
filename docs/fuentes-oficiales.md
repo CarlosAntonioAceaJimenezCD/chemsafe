@@ -208,3 +208,13 @@ Para predecir reacciones entre sustancias se usa la metodología de **CAMEO Chem
 Fuentes: https://cameochemicals.noaa.gov/help/reactivity/how_reactivity_is_predicted.htm y https://cameochemicals.noaa.gov/reactivity/documentation/RG1-RG10
 
 **Uso de datos:** los datos de reactividad son elaborados por NOAA/EPA y se usan con atribución y el descargo de responsabilidad de la agencia. No se copian los campos con copyright de terceros (CAS, NFPA, DuPont, AEGL, ERPG). Ver https://cameochemicals.noaa.gov/help/reference/terms_and_conditions.htm
+
+## Límites de redistribución (auditoría 2026-11-29)
+
+- **No copiar como datos propios:** números CAS, sinónimos y fórmulas del registro CAS; clasificaciones NFPA; ERPG (AIHA); AEGL; TLV (ACGIH); datos de ropa protectora DuPont. Se citan o se enlaza a la fuente oficial; el app usa NIOSH REL/PEL/IDLH en su lugar.
+- **Common Chemistry (CAS):** CC BY-NC 4.0. Solo se consulta en vivo con clave del usuario y la app debe permanecer gratuita.
+- **ICSC (OIT/OMS):** no se guarda el texto de las fichas; solo identificadores y nombres cortos, con enlace profundo a la ficha oficial. El material anterior al 3 de mayo de 2023 requiere permiso de la OIT para reproducirse.
+- **PubChem/HSDB/NTP:** los datos generados por el gobierno de EE. UU. son de dominio público con atribución solicitada, pero PUG View incorpora prosa de terceros. El caché local `data/pubchem_reactivity.json` conserva esos textos con sus citas; conviene mostrarlos con atribución explícita a HSDB/NTP o sustituirlos por el enlace al registro original.
+- **Gaceta Oficial de Cuba:** no hay condiciones de reutilización verificadas en este repositorio. `data/legal_texts.json` contiene cuatro textos íntegros (~475 KB) para la función «Leer norma íntegra»; antes de distribuirlos comercialmente hay que confirmar el régimen cubano o limitarse a enlazar la edición oficial con cita de página.
+- **BOE:** la API se usa en vivo con atribución, fecha de actualización y aviso de texto consolidado informativo; si se transforma el dato, añadir «Basado en datos de la Agencia Estatal Boletín Oficial del Estado».
+- **Banderas:** las imágenes son de dominio público; no se copia el contenido del sitio que las publica.

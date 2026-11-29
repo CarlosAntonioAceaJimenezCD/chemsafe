@@ -548,6 +548,9 @@ pub struct Substance {
     pub palabra_advertencia: String,
     #[serde(default)]
     pub secciones: Vec<FdsSection>,
+    /// `true` cuando la ficha se construyó con la vista PUG View completa.
+    #[serde(default)]
+    pub completa: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -1350,13 +1353,7 @@ pub fn substance_from_pubchem(p: &PubChemCompound) -> Substance {
     };
     let links = |items: Vec<String>| vec![FdsList { titulo: "Enlaces oficiales".to_string(), items }];
 
-    let mut propiedades = vec![
-        field("Nombre (PubChem)", nombre_mostrado.clone()),
-        field("CID de PubChem", p.cid.to_string()),
-    ];
-    if !p.molecular_formula.is_empty() {
-        propiedades.push(field("Fórmula molecular", p.molecular_formula.clone()));
-    }
+    let mut propiedades = Vec::new();
     if !p.molecular_weight.is_empty() {
         propiedades.push(field("Peso molecular (g/mol)", p.molecular_weight.clone()));
     }
@@ -1416,7 +1413,6 @@ pub fn substance_from_pubchem(p: &PubChemCompound) -> Substance {
             "Ficha parcial generada en línea a partir de PubChem. No sustituye una FDS completa.",
             vec![
                 field("Fuente", "PubChem (NIH)".to_string()),
-                field("CID", p.cid.to_string()),
                 field("ICSC", icsc.titulo.clone()),
             ],
             links(vec![online_url.clone(), icsc.url.clone()])),
@@ -1445,6 +1441,7 @@ pub fn substance_from_pubchem(p: &PubChemCompound) -> Substance {
         pdf_nombre: String::new(),
         palabra_advertencia: "Consultar FDS".to_string(),
         secciones,
+        completa: true,
     }
 }
 
@@ -1453,8 +1450,20 @@ fn dedup_lineas(lineas: Vec<String>) -> Vec<String> {
     let mut vistas = std::collections::HashSet::new();
     lineas
         .into_iter()
-        .map(|l| l.trim().to_string())
-        .filter(|l| vistas.insert(l.clone()))
+        .filter_map(|l| {
+            let original = l.trim().to_string();
+            let es_codigo = original.split_whitespace().any(|p| {
+                let p = p.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+                p.len() >= 3 && matches!(p.chars().next(), Some('H' | 'P' | 'R' | 'E'))
+                    && p[1..].chars().all(|c| c.is_ascii_digit())
+            });
+            let clave = if es_codigo {
+                original.clone()
+            } else {
+                original.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
+            };
+            if clave.is_empty() || !vistas.insert(clave) { None } else { Some(original) }
+        })
         .collect()
 }
 
@@ -1475,10 +1484,11 @@ fn encontrar_seccion<'a>(secciones: &'a [serde_json::Value], titulo: &str) -> Op
 
 /// Extrae líneas legibles de una sección de PUG View (incluye subsecciones).
 fn lineas_seccion(sec: Option<&serde_json::Value>, maximo: usize) -> Vec<String> {
+    let _ = maximo; // se conserva la firma; la vista completa no trunca
     let Some(sec) = sec else { return Vec::new() };
     let mut lineas = Vec::new();
     if let Some(info) = sec.get("Information").and_then(|v| v.as_array()) {
-        for item in info.iter().take(maximo) {
+        for item in info.iter() {
             let nombre = item.get("Name").and_then(|v| v.as_str()).unwrap_or("");
             let valor = item.get("Value");
             let mut textos = Vec::new();
@@ -1492,21 +1502,16 @@ fn lineas_seccion(sec: Option<&serde_json::Value>, maximo: usize) -> Vec<String>
                     }
                 }
             }
+            if let Some(solo) = valor.and_then(|v| v.get("String")).and_then(|v| v.as_str()) {
+                textos.push(solo.to_string());
+            }
             if let Some(numero) = valor.and_then(|v| v.get("Number")) {
                 textos.push(numero.to_string());
             }
             if textos.is_empty() {
                 continue;
             }
-            let mut texto = textos.join(" ");
-            if texto.chars().count() > 600 {
-                let corte = texto
-                    .char_indices()
-                    .nth(600)
-                    .map(|(i, _)| i)
-                    .unwrap_or(texto.len());
-                texto = format!("{}…", &texto[..corte]);
-            }
+            let texto = textos.join(" ");
             if nombre.is_empty() {
                 lineas.push(texto);
             } else {
@@ -1535,12 +1540,13 @@ pub fn substance_from_pubchem_view(
         .and_then(|r| r.get("Section"))
         .and_then(|s| s.as_array())
         .map_or(vacias.as_slice(), |v| v);
-    let nombre_mostrado = localized_name(&base.synonyms, lang).unwrap_or_else(|| base.title.clone());
+    let nombre_mostrado = localized_name(&base.synonyms, lang)
+        .or_else(|| (!base.nombre_localizado.is_empty()).then(|| base.nombre_localizado.clone()))
+        .unwrap_or_else(|| base.title.clone());
 
     let buscar = |titulo: &str| encontrar_seccion(secciones_root, titulo);
     let items = |titulo: &str| lineas_seccion(buscar(titulo), 8);
 
-    let safety = buscar("Safety and Hazards");
     let propiedades = buscar("Chemical and Physical Properties");
     let fabricacion = buscar("Use and Manufacturing");
 
@@ -1566,24 +1572,16 @@ pub fn substance_from_pubchem_view(
     };
 
     let mut secciones = vec![
-        seccion(1, "identificacion", "Identificación del producto y del proveedor", {
-            let mut v = vec![
-                format!("Nombre: {}", nombre_mostrado),
-                format!("CID de PubChem: {}", base.cid),
-            ];
-            v.extend(items("Names and Identifiers"));
-            v
-        }),
-        seccion(2, "peligros", "Identificación de los peligros", {
-            let mut v = lineas_seccion(buscar("GHS Classification"), 60);
-            v.extend(items("Hazards Identification"));
-            v.extend(lineas_seccion(safety, 8));
-            dedup_lineas(v)
-        }),
+        seccion(1, "identificacion", "Identificación del producto y del proveedor", vec![
+            format!("Nombre: {}", nombre_mostrado),
+            format!("CID de PubChem: {}", base.cid),
+        ]),
+        seccion(2, "peligros", "Identificación de los peligros",
+            dedup_lineas(items("Hazards Identification"))),
         seccion(3, "composicion", "Composición / información sobre los componentes", {
             let mut v = vec![format!("Fórmula molecular: {}", base.molecular_formula)];
-            v.extend(items("CAS"));
-            v
+            v.extend(items("Names and Identifiers"));
+            dedup_lineas(v)
         }),
         seccion(4, "primeros_auxilios", "Primeros auxilios", items("First Aid Measures")),
         seccion(5, "incendio", "Medidas de lucha contra incendios", items("Fire Fighting")),

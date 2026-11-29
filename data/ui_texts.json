@@ -847,11 +847,11 @@
     "it": "Tipo di rapporto"
   },
   "feedback_intro": {
-    "es": "Completa el formulario: el reporte se estructura automáticamente y se abre como issue en el repositorio.",
-    "en": "Fill in the form: the report is structured automatically and opens as an issue in the repository.",
-    "fr": "Remplissez le formulaire : le rapport est structuré automatiquement et s'ouvre sous forme d'issue dans le dépôt.",
-    "de": "Füllen Sie das Formular aus: Der Bericht wird automatisch strukturiert und als Issue im Repository geöffnet.",
-    "it": "Compila il modulo: la segnalazione viene strutturata automaticamente e aperta come issue nel repository."
+    "es": "Completa el formulario: el reporte se envía a tu correo configurado o se copia al portapapeles. No hace falta iniciar sesión en GitHub.",
+    "en": "Fill in the form: the report is sent to your configured email or copied to the clipboard. No GitHub sign-in required.",
+    "fr": "Remplissez le formulaire : le rapport est envoyé à votre e-mail configuré ou copié dans le presse-papiers. Aucune connexion GitHub requise.",
+    "de": "Füllen Sie das Formular aus: Der Bericht wird an Ihre konfigurierte E-Mail gesendet oder in die Zwischenablage kopiert. Keine GitHub-Anmeldung nötig.",
+    "it": "Compila il modulo: la segnalazione viene inviata alla tua email configurata o copiata negli appunti. Non serve accedere a GitHub."
   },
   "no_saved_docs": {
     "es": "Todavía no has guardado ningún documento.",
@@ -1286,5 +1286,12 @@
     "fr": "Sources officielles du pays",
     "de": "Offizielle Quellen des Landes",
     "it": "Fonti ufficiali del paese"
+  },
+  "feedback_email_label": {
+    "es": "Correo para recibir el feedback (vacío = copiar al portapapeles)",
+    "en": "Email to receive feedback (empty = copy to clipboard)",
+    "fr": "E-mail pour recevoir des commentaires (vide = copier dans le presse-papier)",
+    "de": "E-Mail zum Empfangen von Feedback (leer = in die Zwischenablage kopieren)",
+    "it": "Email per ricevere feedback (vuoto = copia negli appunti)"
   }
 }

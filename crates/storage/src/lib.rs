@@ -85,6 +85,9 @@ pub struct Options {
     /// El usuario cerró el aviso de la estrella de GitHub.
     #[serde(default)]
     pub estrella_cerrada: bool,
+    /// Correo público al que enviar el feedback (sin autenticación).
+    #[serde(default)]
+    pub feedback_email: String,
 }
 
 impl Default for Options {
@@ -104,6 +107,7 @@ impl Default for Options {
             recent_searches: Vec::new(),
             favorites: Vec::new(),
             estrella_cerrada: false,
+            feedback_email: String::new(),
         }
     }
 }

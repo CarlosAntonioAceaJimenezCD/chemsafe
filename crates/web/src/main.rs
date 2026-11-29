@@ -255,10 +255,11 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 /* --- Multi-sustancia --- */
 .multi{border:1px dashed var(--gray-500);border-radius:var(--r-md);padding:var(--sp-3);
   margin:var(--sp-3) 0;background:color-mix(in srgb,var(--surface) 60%,transparent)}
-.multi-cabecera{display:flex;justify-content:space-between;align-items:center;font-size:var(--step-0);margin-bottom:var(--sp-3)}
+.multi-cabecera{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--sp-2);font-size:var(--step-0);margin-bottom:var(--sp-3)}
 .multi-titulo{display:flex;align-items:center;gap:var(--sp-2);color:var(--ink-strong)}
 .multi-titulo .ico{color:var(--purple)}
-.multi-anadir{display:flex;gap:var(--sp-2)}
+.multi-anadir{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.multi-anadir input,.multi-anadir select{flex:1 1 120px;min-width:0;width:auto}
 .multi-anadir input{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 11px;background:var(--input-bg)}
 .multi-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-1)}
 .multi-chip{background:rgba(163,113,247,.14);color:#d2a8ff;border:1px solid rgba(163,113,247,.38);
@@ -268,6 +269,7 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 .multi-tercias{margin-top:var(--sp-3)}
 .regla-ternaria{margin:var(--sp-2) 0;padding:var(--sp-2);border:1px solid rgba(210,153,34,.38);border-radius:var(--r-sm);background:rgba(210,153,34,.08)}
 .regla-ternaria strong{color:var(--amber-300)}
+.boton-copiar,.fds-index a{min-height:32px;min-width:32px;display:inline-flex;align-items:center;justify-content:center}
 .boton-copiar{background:none;border:1px solid var(--line);border-radius:var(--r-sm);color:var(--accent);cursor:pointer;padding:2px 7px;font-size:var(--step--1)}
 .legal-cmp{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
 .legal-cmp-col{min-width:0}
@@ -502,10 +504,15 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
   .contenido{margin:var(--sp-3) var(--sp-3) 110px;padding:0;gap:var(--sp-3)}
   .panel{padding:var(--sp-4)}
   .prop-grid{grid-template-columns:1fr}.legal-lista{max-height:none}
-  .buscador{padding:14px}.buscador input,.multi input{font-size:16px}
+  .buscador{padding:14px}
+  input,select,textarea{font-size:16px}
+  .panel-cabecera{flex-wrap:wrap}
+  .boton-copiar,.fds-index a{min-height:44px;min-width:44px}
   .resultado,.chip,.boton{padding:11px 14px;font-size:var(--step-0);min-height:44px}
-  .flotante{bottom:76px;right:var(--sp-3)}
-  .pie{padding-bottom:110px}
+  .flotante{bottom:calc(76px + env(safe-area-inset-bottom));right:calc(var(--sp-3) + env(safe-area-inset-right))}
+  .pie{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  .overlay{padding:calc(var(--sp-5) + env(safe-area-inset-top)) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom))}
+  .norma-modal{max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
 @media(max-width:480px){
   .overlay-card{padding:var(--sp-5) var(--sp-4)}
@@ -615,6 +622,8 @@ struct AppOptions {
     favorites: Vec<String>,
     #[serde(default)]
     estrella_cerrada: bool,
+    #[serde(default)]
+    feedback_email: String,
 }
 
 fn font_scale_default() -> String {
@@ -638,6 +647,7 @@ impl Default for AppOptions {
             recent_searches: Vec::new(),
             favorites: Vec::new(),
             estrella_cerrada: false,
+            feedback_email: String::new(),
         }
     }
 }
@@ -664,6 +674,7 @@ impl From<&AppOptions> for sustancias_storage::Options {
             recent_searches: o.recent_searches.clone(),
             favorites: o.favorites.clone(),
             estrella_cerrada: o.estrella_cerrada,
+            feedback_email: o.feedback_email.clone(),
         }
     }
 }
@@ -699,6 +710,7 @@ fn cargar_opciones() -> AppOptions {
         recent_searches: o.recent_searches,
         favorites: o.favorites,
         estrella_cerrada: o.estrella_cerrada,
+        feedback_email: o.feedback_email,
     }
 }
 
@@ -788,7 +800,11 @@ fn descargar_documento(
                 }
                 Err(e) => {
                     if auto {
-                        abrir_issue("Error al descargar documento", &e);
+                        let _ = enviar_feedback(
+                            &opciones().feedback_email,
+                            "Error al descargar documento",
+                            &e,
+                        );
                     }
                     estado.set(e);
                 }
@@ -838,6 +854,28 @@ fn exportar_comparacion(items: &[(String, String, String)], pares: &[CameoVisibl
         "(function(){{var b=new Blob([{:?}],{{type:'application/json'}});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download='comparacion-sustancias.json';a.style.display='none';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){{URL.revokeObjectURL(u);}},2000);}})()",
         datos.to_string()
     ));
+}
+
+/// Envía el reporte sin exigir cuenta: abre el correo del destinatario o,
+/// si no hay correo configurado, copia el texto al portapapeles.
+fn enviar_feedback(correo: &str, asunto: &str, cuerpo: &str) -> Result<&'static str, String> {
+    let completo = format!("{}\n\n{}", asunto, cuerpo);
+    let correo = correo.trim();
+    if correo.is_empty() || !correo.contains('@') || correo.chars().any(char::is_whitespace) {
+        copiar_al_portapapeles(&completo);
+        return Ok("Reporte copiado al portapapeles.");
+    }
+    let url = format!(
+        "mailto:{}?subject={}&body={}",
+        correo,
+        urlencoding::encode(asunto),
+        urlencoding::encode(cuerpo)
+    );
+    #[cfg(target_arch = "wasm32")]
+    dioxus::document::eval(&format!("window.location.href={:?};", url));
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = webbrowser::open(&url);
+    Ok("Se abrió tu correo; revisa y envía el mensaje.")
 }
 
 /// Abre el issue con el reporte ya redactado, en web o en nativo.
@@ -1102,6 +1140,7 @@ fn App() -> Element {
     let mut norma: Signal<Option<(String, String, String, String, String)>> = use_signal(|| None);
     let mut online_resultados: Signal<Vec<core::PubChemCompound>> = use_signal(Vec::new);
     let mut online_ficha: Signal<Option<core::Substance>> = use_signal(|| None);
+    let mut ficha_cruda: Signal<Option<core::Substance>> = use_signal(|| None);
     let mut online_cargando: Signal<bool> = use_signal(|| false);
     let mut online_error_red: Signal<bool> = use_signal(|| false);
     let mut busqueda_id: Signal<u64> = use_signal(|| 0);
@@ -1116,6 +1155,7 @@ fn App() -> Element {
     let mut feedback_tipo: Signal<String> = use_signal(|| "Sugerencia".to_string());
     let mut feedback_titulo: Signal<String> = use_signal(String::new);
     let mut feedback_texto: Signal<String> = use_signal(String::new);
+    let mut feedback_estado: Signal<String> = use_signal(String::new);
     let mut busquedas: Signal<u32> = use_signal(|| 0);
     let mut mostrar_estrella: Signal<bool> = use_signal(|| false);
     let mut cameo_visible: Signal<Vec<CameoVisible>> = use_signal(Vec::new);
@@ -1490,6 +1530,19 @@ fn App() -> Element {
         });
     });
 
+    // La ficha se re-localiza cuando cambia el idioma o se carga una vista nueva.
+    use_effect(move || {
+        let lang = lang_ui;
+        let Some(cruda) = ficha_cruda() else { return; };
+        ficha_gen += 1;
+        let generacion = ficha_gen();
+        spawn(async move {
+            let localizada = sustancias_i18n::localizar_ficha(cruda, lang).await;
+            if generacion != ficha_gen() { return; }
+            online_ficha.set(Some(localizada));
+        });
+    });
+
     // Resumen de ternas: agrega los TRES pares CAMEO reales sin inventar química.
     use_effect(move || {
         let sel = output_lang();
@@ -1599,8 +1652,8 @@ fn App() -> Element {
         let contraste = if o.high_contrast { "high" } else { "normal" };
         let movimiento = if o.reduce_motion { "reduce" } else { "auto" };
         dioxus::document::eval(&format!(
-            "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};",
-            o.font_scale, contraste, movimiento
+            "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};d.lang={:?};var m=document.querySelector('meta[name=viewport]');if(m){m.content='width=device-width, initial-scale=1, viewport-fit=cover';}",
+            o.font_scale, contraste, movimiento, lang_ui
         ));
     });
 
@@ -2313,7 +2366,9 @@ fn App() -> Element {
                                                     ficha_gen += 1;
                                                     ficha_gen()
                                                 };
-                                                online_ficha.set(Some(core::substance_from_pubchem(&c)));
+                                                let parcial = core::substance_from_pubchem(&c);
+                                                ficha_cruda.set(Some(parcial.clone()));
+                                                online_ficha.set(Some(parcial));
                                                 spawn(async move {
                                                     let url = format!(
                                                         "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/{}/JSON",
@@ -2321,7 +2376,7 @@ fn App() -> Element {
                                                     );
                                                     if let Ok(view) = http_get_json(&url).await {
                                                         if g != ficha_gen() { return; }
-                                                        online_ficha.set(Some(
+                                                        ficha_cruda.set(Some(
                                                             core::substance_from_pubchem_view(&c, &view, l),
                                                         ));
                                                     }
@@ -2667,7 +2722,7 @@ fn App() -> Element {
                                 span { class: "ident", "{sustancias_i18n::texto_fijo_fmt(\"verified_by\", lang_ui, &[(\"quien\", s.verificado_por.as_str())])}" }
                             }
                         }
-                        if s.estado == "online" {
+                        if s.estado == "online" && !s.completa {
                             div { class: "aviso",
                                 span { dangerous_inner_html: "{icon(\"alert\", \"ico\")}" }
                                 span { "{txt(\"partial_sheet_notice\", lang_ui)}" }
@@ -2967,6 +3022,20 @@ fn App() -> Element {
                             "{txt(\"deepl_pro_option\", lang_ui)}"
                         }
                     }
+                    label { class: "opcion",
+                        span { "{txt(\"feedback_email_label\", lang_ui)}" }
+                        input {
+                            r#type: "email",
+                            value: opciones().feedback_email.clone(),
+                            placeholder: "nombre@ejemplo.com",
+                            onchange: move |e| {
+                                let mut o = opciones();
+                                o.feedback_email = e.value();
+                                guardar_opciones(&o);
+                                opciones.set(o);
+                            },
+                        }
+                    }
                     if !cfg!(target_arch = "wasm32") {
                         button {
                             class: "boton boton-secundario",
@@ -3101,12 +3170,19 @@ fn App() -> Element {
                             tipo, detalles, country.nombre, lang_ui, query(),
                             if cfg!(target_arch = "wasm32") { "Web" } else { "Nativa" }
                         );
-                        abrir_issue(&format!("[{}] {}", tipo, titulo), &cuerpo);
-                        feedback_titulo.set(String::new());
-                        feedback_texto.set(String::new());
+                        let asunto = format!("[{}] {}", tipo, titulo);
+                        match enviar_feedback(&opciones().feedback_email, &asunto, &cuerpo) {
+                            Ok(mensaje) => {
+                                feedback_titulo.set(String::new());
+                                feedback_texto.set(String::new());
+                                feedback_estado.set(mensaje.to_string());
+                            }
+                            Err(error) => feedback_estado.set(error),
+                        }
                     },
                     "{txt(\"send_report\", lang_ui)}"
                 }
+                p { class: "multi-nota", aria_live: "polite", "{feedback_estado()}" }
             }
         }
 
