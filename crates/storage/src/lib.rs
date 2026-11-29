@@ -81,6 +81,9 @@ pub struct Options {
     /// Nombres de sustancias marcadas como favoritas.
     #[serde(default)]
     pub favorites: Vec<String>,
+    /// El usuario cerró el aviso de la estrella de GitHub.
+    #[serde(default)]
+    pub estrella_cerrada: bool,
 }
 
 impl Default for Options {
@@ -99,6 +102,7 @@ impl Default for Options {
             reduce_motion: false,
             recent_searches: Vec::new(),
             favorites: Vec::new(),
+            estrella_cerrada: false,
         }
     }
 }
@@ -314,6 +318,7 @@ mod tests {
         assert!(o.copy_to_downloads);
         assert_eq!(o.deepl_key, "MI_CLAVE");
         assert_eq!(o.font_scale, "xlarge");
+        assert!(!o.estrella_cerrada);
     }
 
     #[test]

@@ -1090,6 +1090,15 @@ pub fn tema_por_hora(hora: u32) -> &'static str {
     if (7..19).contains(&hora) { "light" } else { "dark" }
 }
 
+/// Idioma de contenido (`es`/`en`) de un país, sin clonar el registro.
+pub fn country_language(id: &str) -> &'static str {
+    countries()
+        .iter()
+        .find(|c| c.id == id)
+        .map(|c| if c.idioma == "en" { "en" } else { "es" })
+        .unwrap_or("es")
+}
+
 /// Devuelve todos los países disponibles sin clonar la lista en cada render.
 pub fn countries() -> &'static [Country] {
     static CACHE: OnceLock<CountriesDb> = OnceLock::new();

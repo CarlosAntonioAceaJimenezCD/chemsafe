@@ -613,6 +613,8 @@ struct AppOptions {
     recent_searches: Vec<String>,
     #[serde(default)]
     favorites: Vec<String>,
+    #[serde(default)]
+    estrella_cerrada: bool,
 }
 
 fn font_scale_default() -> String {
@@ -635,6 +637,7 @@ impl Default for AppOptions {
             reduce_motion: false,
             recent_searches: Vec::new(),
             favorites: Vec::new(),
+            estrella_cerrada: false,
         }
     }
 }
@@ -660,6 +663,7 @@ impl From<&AppOptions> for sustancias_storage::Options {
             reduce_motion: o.reduce_motion,
             recent_searches: o.recent_searches.clone(),
             favorites: o.favorites.clone(),
+            estrella_cerrada: o.estrella_cerrada,
         }
     }
 }
@@ -694,6 +698,7 @@ fn cargar_opciones() -> AppOptions {
         reduce_motion: o.reduce_motion,
         recent_searches: o.recent_searches,
         favorites: o.favorites,
+        estrella_cerrada: o.estrella_cerrada,
     }
 }
 
@@ -926,11 +931,12 @@ fn estrella_cerrada_guardada() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        false
+        sustancias_storage::load_options().estrella_cerrada
     }
 }
 
-/// Cierra el aviso de la estrella y recuerda la preferencia.
+/// Cierra el aviso de la estrella y recuerda la preferencia (web).
+#[cfg(target_arch = "wasm32")]
 fn cerrar_estrella() {
     dioxus::document::eval("try{localStorage.setItem('estrella-cerrada','1')}catch(e){}");
 }
@@ -1101,9 +1107,9 @@ fn App() -> Element {
     let mut boe_resultados: Signal<Vec<core::BoeNorm>> = use_signal(Vec::new);
     let mut boe_cargando: Signal<bool> = use_signal(|| false);
     let mut boe_termino: Signal<String> = use_signal(String::new);
+    let mut boe_id: Signal<u64> = use_signal(|| 0);
     let mut output_lang: Signal<String> = use_signal(|| "es".to_string());
     let mut theme: Signal<String> = use_signal(|| "auto".to_string());
-    let mut tema_actual: Signal<String> = use_signal(|| core::tema_por_hora(hora_local()).to_string());
     let mut feedback_tipo: Signal<String> = use_signal(|| "Sugerencia".to_string());
     let mut feedback_titulo: Signal<String> = use_signal(String::new);
     let mut feedback_texto: Signal<String> = use_signal(String::new);
@@ -1229,7 +1235,7 @@ fn App() -> Element {
             busqueda_id()
         };
         online_cargando.set(true);
-        online_error_red.set(true);
+        online_error_red.set(false);
         spawn(async move {
             // Debounce: escribir rápido no lanza una avalancha de peticiones.
             dormir(320).await;
@@ -1280,12 +1286,14 @@ fn App() -> Element {
                                 urlencoding::encode(cas),
                                 modo
                             );
-                            if let Ok(v) = http_get_json(&url).await {
-                                online_error_red.set(false);
-                                cids = cids_de(v);
-                                if !cids.is_empty() {
-                                    break;
+                            match http_get_json(&url).await {
+                                Ok(v) => {
+                                    cids = cids_de(v);
+                                    if !cids.is_empty() {
+                                        break;
+                                    }
                                 }
+                                Err(_) => online_error_red.set(true),
                             }
                         }
                         if !cids.is_empty() {
@@ -1298,9 +1306,9 @@ fn App() -> Element {
                             base,
                             urlencoding::encode(formula)
                         );
-                        if let Ok(v) = http_get_json(&url).await {
-                                online_error_red.set(false);
-                            cids = cids_de(v);
+                        match http_get_json(&url).await {
+                            Ok(v) => cids = cids_de(v),
+                            Err(_) => online_error_red.set(true),
                         }
                         if !cids.is_empty() {
                             nota = format!(
@@ -1322,12 +1330,14 @@ fn App() -> Element {
                                     urlencoding::encode(&variante),
                                     modo
                                 );
-                                if let Ok(v) = http_get_json(&url).await {
-                                online_error_red.set(false);
-                                    cids = cids_de(v);
-                                    if !cids.is_empty() {
-                                        break;
+                                match http_get_json(&url).await {
+                                    Ok(v) => {
+                                        cids = cids_de(v);
+                                        if !cids.is_empty() {
+                                            break;
+                                        }
                                     }
+                                    Err(_) => online_error_red.set(true),
                                 }
                             }
                             if !cids.is_empty() {
@@ -1356,7 +1366,10 @@ fn App() -> Element {
                                 .unwrap_or_default(),
                         )
                         .ok(),
-                        Err(_) => None,
+                        Err(_) => {
+                            online_error_red.set(true);
+                            None
+                        },
                     };
 
                 let sinonimos: Vec<String> = match http_get_json(&syn_url).await {
@@ -1369,7 +1382,10 @@ fn App() -> Element {
                             .unwrap_or_default(),
                     )
                     .unwrap_or_default(),
-                    Err(_) => Vec::new(),
+                    Err(_) => {
+                        online_error_red.set(true);
+                        Vec::new()
+                    },
                 };
 
                 if let Some(mut c) = compuesto {
@@ -1404,10 +1420,7 @@ fn App() -> Element {
     // Traduce el análisis de compatibilidad al idioma elegido por el usuario.
     use_effect(move || {
         let sel = output_lang();
-        let pais_lang = selected_id()
-            .and_then(|id| core::country_by_id(&id))
-            .map(|c| if c.idioma == "en" { "en" } else { "es" })
-            .unwrap_or("es");
+        let pais_lang = core::country_language(&selected_id().unwrap_or_default());
         let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
         pares_gen += 1;
         let generacion = pares_gen();
@@ -1459,10 +1472,7 @@ fn App() -> Element {
     // Resumen de ternas: agrega los TRES pares CAMEO reales sin inventar química.
     use_effect(move || {
         let sel = output_lang();
-        let pais_lang = selected_id()
-            .and_then(|id| core::country_by_id(&id))
-            .map(|c| if c.idioma == "en" { "en" } else { "es" })
-            .unwrap_or("es");
+        let pais_lang = core::country_language(&selected_id().unwrap_or_default());
         let lang = sustancias_i18n::idioma_efectivo(&sel, pais_lang);
         ternas_gen += 1;
         let generacion = ternas_gen();
@@ -1629,6 +1639,9 @@ fn App() -> Element {
                                         query.set(String::new());
                                         filter.set("todos".to_string());
                                         boe_resultados.set(Vec::new());
+                                        boe_id += 1;
+                                        boe_cargando.set(false);
+                                        boe_termino.set(String::new());
                                         online_resultados.set(Vec::new());
                                         online_cargando.set(false);
                                         online_error_red.set(false);
@@ -1804,7 +1817,6 @@ fn App() -> Element {
                         };
                         let efectivo = tema_efectivo(nuevo);
                         theme.set(nuevo.to_string());
-                        tema_actual.set(efectivo.to_string());
                         dioxus::document::eval(&format!(
                             "try{{document.documentElement.dataset.theme={:?};localStorage.setItem('sustancias-theme',{:?});}}catch(e){{}}",
                             efectivo, nuevo
@@ -1878,9 +1890,13 @@ fn App() -> Element {
                             input {
                                 placeholder: "{txt(\"boe_search_placeholder\", lang_ui)}",
                                 oninput: move |e| {
+                                    boe_id += 1;
+                                    let id = boe_id();
                                     let value = e.value();
                                     if value.trim().len() < 3 {
                                         boe_resultados.set(Vec::new());
+                                        boe_termino.set(String::new());
+                                        boe_cargando.set(false);
                                         return;
                                     }
                                     // Solo caracteres alfanuméricos: evita inyectar
@@ -1894,6 +1910,7 @@ fn App() -> Element {
                                     if palabras.is_empty() {
                                         boe_resultados.set(Vec::new());
                                         boe_termino.set(String::new());
+                                        boe_cargando.set(false);
                                         return;
                                     }
                                     let consulta = if palabras.len() > 1 {
@@ -1919,6 +1936,9 @@ fn App() -> Element {
                                                 ).unwrap_or_default(),
                                                 Err(_) => Vec::new(),
                                             };
+                                        if id != boe_id() {
+                                            return;
+                                        }
                                         boe_resultados.set(parsed);
                                         boe_cargando.set(false);
                                     });
@@ -2163,6 +2183,14 @@ fn App() -> Element {
                             onclick: move |_| {
                                 mostrar_estrella.set(false);
                                 estrella_cerrada.set(true);
+                                #[cfg(not(target_arch = "wasm32"))]
+                                {
+                                    let mut o = opciones();
+                                    o.estrella_cerrada = true;
+                                    guardar_opciones(&o);
+                                    opciones.set(o);
+                                }
+                                #[cfg(target_arch = "wasm32")]
                                 cerrar_estrella();
                             },
                             dangerous_inner_html: "{icon(\"x\", \"ico\")}"
