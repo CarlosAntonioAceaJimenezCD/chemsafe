@@ -1165,7 +1165,14 @@ fn App() -> Element {
     let ficha_activa = online_ficha().or_else(|| active_substance.clone());
     let favorito_actual = ficha_activa
         .as_ref()
-        .map(|s| opciones().favorites.iter().any(|f| f == &s.cas))
+        .map(|s| {
+            let clave = if s.cas.trim().is_empty() {
+                s.nombre.as_str()
+            } else {
+                s.cas.as_str()
+            };
+            opciones().favorites.iter().any(|f| f.as_str() == clave)
+        })
         .unwrap_or(false);
     let favorite_key = if favorito_actual {
         "remove_favorite"
@@ -1450,9 +1457,10 @@ fn App() -> Element {
                     if candidatas.len() >= MAX_TRIPLE_CANDIDATES {
                         break 'ternas;
                     }
-                    if let Some(t) = core::cameo_analyze_triple_named(
+                    if let Some(t) = core::cameo_analyze_triple_named_lang(
                         [unicos[i].1.as_str(), unicos[j].1.as_str(), unicos[k].1.as_str()],
                         [unicos[i].2.as_str(), unicos[j].2.as_str(), unicos[k].2.as_str()],
+                        lang,
                     ) {
                         candidatas.push((triple_prioridad(&t), i * 10000 + j * 100 + k, t));
                     }
@@ -1492,7 +1500,7 @@ fn App() -> Element {
                     parejas,
                     puente: t.puente.as_ref().map(|b| b.nombre.clone()),
                     fuentes: t.fuentes.clone(),
-                    nota: core::cameo_triple_nota(lang),
+                    nota: sustancias_i18n::texto_fijo("triple_note", lang).to_string(),
                     cobertura_limitada: t.cobertura_limitada,
                     revisado: t.revisado,
                 });

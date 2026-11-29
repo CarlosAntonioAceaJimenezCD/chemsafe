@@ -176,12 +176,26 @@ struct CameoReviewedDb {
     pub revisiones: Vec<serde_json::Value>,
 }
 
+/// Clave canónica `(min, max)` de un id `RGn-RGm`, en cualquier orden.
+fn clave_par(id: &str) -> Option<(u32, u32)> {
+    let resto = id.strip_prefix("RG")?;
+    let mut partes = resto.split("-RG");
+    let a: u32 = partes.next()?.parse().ok()?;
+    let b: u32 = partes.next()?.parse().ok()?;
+    Some(if a <= b { (a, b) } else { (b, a) })
+}
+
 /// Indica si un par ha sido revisado por un profesional.
 pub fn par_revisado(id: &str) -> bool {
     static CACHE: OnceLock<CameoReviewedDb> = OnceLock::new();
     let db = CACHE.get_or_init(|| parse(CAMEO_REVIEWED_JSON));
+    let objetivo = clave_par(id);
     db.revisiones.iter().any(|r| {
-        let mismo_par = r.get("id").and_then(|v| v.as_str()) == Some(id);
+        let mismo_par = objetivo.is_some()
+            && r.get("id")
+                .and_then(|v| v.as_str())
+                .and_then(clave_par)
+                == objetivo;
         let aprobado = r.get("estado").and_then(|v| v.as_str()) == Some("revisado");
         mismo_par && aprobado
     })
@@ -874,7 +888,10 @@ pub fn matching_ternary_rules(cass: &[&str]) -> Vec<&'static TernaryRule> {
         .collect()
 }
 
-fn cameo_analyze_triple_items(items: [(String, &str); 3]) -> Option<TripleAnalysis> {
+fn cameo_analyze_triple_items(
+    items: [(String, &str); 3],
+    lang: &str,
+) -> Option<TripleAnalysis> {
     use std::collections::HashSet;
 
     // Un CAS repetido (aunque venga de otro CID de PubChem) no es una terna.
@@ -1015,28 +1032,50 @@ fn cameo_analyze_triple_items(items: [(String, &str); 3]) -> Option<TripleAnalys
         fuentes,
         revisado,
         cobertura_limitada,
-        nota: cameo_triple_nota("es"),
+        nota: cameo_triple_nota(lang),
     })
 }
 
 /// Terna por CAS: los nombres se toman de la base CAMEO.
 pub fn cameo_analyze_triple(cas_a: &str, cas_b: &str, cas_c: &str) -> Option<TripleAnalysis> {
+    cameo_analyze_triple_lang(cas_a, cas_b, cas_c, "es")
+}
+
+/// Igual que `cameo_analyze_triple`, con el descargo en el idioma dado.
+pub fn cameo_analyze_triple_lang(
+    cas_a: &str,
+    cas_b: &str,
+    cas_c: &str,
+    lang: &str,
+) -> Option<TripleAnalysis> {
     let items = [cas_a, cas_b, cas_c].map(|cas| {
         let nombre = cameo_substance_for_cas(cas)
             .map(|s| s.nombre.clone())
             .unwrap_or_default();
         (nombre, cas)
     });
-    cameo_analyze_triple_items(items)
+    cameo_analyze_triple_items(items, lang)
 }
 
 /// Variante para la interfaz: conserva los nombres ya localizados.
 pub fn cameo_analyze_triple_named(nombres: [&str; 3], cass: [&str; 3]) -> Option<TripleAnalysis> {
-    cameo_analyze_triple_items([
-        (nombres[0].to_string(), cass[0]),
-        (nombres[1].to_string(), cass[1]),
-        (nombres[2].to_string(), cass[2]),
-    ])
+    cameo_analyze_triple_named_lang(nombres, cass, "es")
+}
+
+/// Igual que `cameo_analyze_triple_named`, con el descargo en el idioma dado.
+pub fn cameo_analyze_triple_named_lang(
+    nombres: [&str; 3],
+    cass: [&str; 3],
+    lang: &str,
+) -> Option<TripleAnalysis> {
+    cameo_analyze_triple_items(
+        [
+            (nombres[0].to_string(), cass[0]),
+            (nombres[1].to_string(), cass[1]),
+            (nombres[2].to_string(), cass[2]),
+        ],
+        lang,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -1182,7 +1221,7 @@ impl BoeNorm {
     }
     pub fn fecha_formateada(&self) -> String {
         let f = &self.fecha_actualizacion;
-        if f.len() >= 8 {
+        if f.len() >= 8 && f.is_ascii() {
             format!("{}-{}-{}", &f[0..4], &f[4..6], &f[6..8])
         } else {
             String::new()
@@ -1443,7 +1482,12 @@ fn lineas_seccion(sec: Option<&serde_json::Value>, maximo: usize) -> Vec<String>
             }
             let mut texto = textos.join(" ");
             if texto.len() > 600 {
-                texto = format!("{}…", &texto[..600]);
+                let corte = texto
+                    .char_indices()
+                    .nth(600)
+                    .map(|(i, _)| i)
+                    .unwrap_or(texto.len());
+                texto = format!("{}…", &texto[..corte]);
             }
             if nombre.is_empty() {
                 lineas.push(texto);
@@ -1605,13 +1649,19 @@ pub fn pdf_filename(url: &str, fallback: &str) -> String {
     if !fallback.is_empty() {
         return fallback.to_string();
     }
-    url.rsplit('/')
+    let nombre = url
+        .rsplit('/')
         .next()
         .unwrap_or(fallback)
         .split('?')
         .next()
         .unwrap_or(fallback)
-        .to_string()
+        .trim();
+    if nombre.is_empty() {
+        fallback.to_string()
+    } else {
+        nombre.to_string()
+    }
 }
 
 /// Indica si una ficha ha sido verificada frente a fuentes oficiales.
@@ -2251,6 +2301,13 @@ mod tests {
     #[test]
     fn pares_pendientes_no_se_marcan_como_revisados() {
         assert!(!par_revisado("RG2-RG10"));
+    }
+
+    #[test]
+    fn ids_de_par_se_canonicalizan_en_ambos_ordenes() {
+        assert_eq!(clave_par("RG44-RG29"), Some((29, 44)));
+        assert_eq!(clave_par("RG29-RG44"), Some((29, 44)));
+        assert_eq!(clave_par("no-es-un-par"), None);
     }
 
     #[test]

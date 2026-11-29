@@ -1265,5 +1265,12 @@
     "fr": "Peut-être que tu voulais dire ?",
     "de": "Vielleicht meintest du?",
     "it": "Forse intendevi?"
+  },
+  "triple_note": {
+    "es": "Este resumen agrega las predicciones por pares de NOAA/EPA CAMEO. CAMEO no predice reacciones simultáneas de tres sustancias: la ausencia de peligros por pares no demuestra que la mezcla sea segura. Verifica con fuentes oficiales y un profesional.",
+    "en": "This summary aggregates the NOAA/EPA CAMEO pairwise predictions. CAMEO does not predict simultaneous reactions of three substances: the absence of pairwise hazards does not prove that the mixture is safe. Verify with official sources and a professional.",
+    "fr": "Ce résumé regroupe les prédictions par paire de NOAA/EPA CAMEO. CAMEO ne prédit pas les réactions simultanées de trois substances : l'absence de dangers deux à deux ne prouve pas que le mélange est sûr. Vérifiez auprès de sources officielles et d’un professionnel.",
+    "de": "Diese Zusammenfassung fasst die paarweisen NOAA/EPA CAMEO-Vorhersagen zusammen. CAMEO sagt keine gleichzeitigen Reaktionen von drei Substanzen voraus: Das Fehlen paarweiser Gefahren beweist nicht, dass die Mischung sicher ist. Überprüfen Sie dies bei offiziellen Quellen und einem Fachmann.",
+    "it": "Questo riepilogo aggrega le previsioni a coppie CAMEO NOAA/EPA. CAMEO non prevede reazioni simultanee di tre sostanze: l'assenza di pericoli a coppie non dimostra che la miscela sia sicura. Verificare con fonti ufficiali e un professionista."
   }
 }

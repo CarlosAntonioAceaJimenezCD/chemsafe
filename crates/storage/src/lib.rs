@@ -36,15 +36,23 @@ pub struct SavedDocument {
     pub size: u64,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Options {
     /// Guardar los documentos en la app para consultarlos sin conexión.
+    #[serde(default = "default_true")]
     pub offline_cache: bool,
     /// Copiar además el archivo al directorio de descargas del sistema.
+    #[serde(default = "default_true")]
     pub copy_to_downloads: bool,
     /// Directorio de descargas personalizado (None = el del sistema).
+    #[serde(default)]
     pub downloads_dir: Option<PathBuf>,
     /// Abrir automáticamente un issue de GitHub al detectar un error.
+    #[serde(default)]
     pub auto_report: bool,
     /// Activar DeepL con la key del usuario (por defecto se usa Google).
     #[serde(default)]
@@ -157,12 +165,25 @@ fn safe_filename(name: &str) -> String {
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("documento.pdf");
-    base.chars()
+    let limpio: String = base
+        .chars()
+        .filter(|c| !c.is_control())
         .map(|c| match c {
             '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
             other => other,
         })
-        .collect()
+        .collect();
+    let reservado = ["con", "prn", "aux", "nul", "com1", "com2", "com3", "com4",
+        "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4",
+        "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"];
+    let stem = limpio.split('.').next().unwrap_or("").to_ascii_lowercase();
+    if reservado.contains(&stem.as_str()) {
+        format!("_{limpio}")
+    } else if limpio.is_empty() {
+        "documento.pdf".to_string()
+    } else {
+        limpio
+    }
 }
 
 /// Guarda un documento en el directorio de datos de la aplicación.
@@ -235,7 +256,9 @@ pub fn store_and_export(
         save_document(doc, bytes)?;
     }
     if options.copy_to_downloads {
-        copy_to_downloads(&doc.id, options)?;
+        let directorio = downloads_target(options);
+        fs::create_dir_all(&directorio)?;
+        fs::write(directorio.join(safe_filename(&doc.filename)), bytes)?;
     }
     Ok(documents_dir().join(safe_filename(&doc.filename)))
 }
@@ -281,6 +304,16 @@ mod tests {
             downloads_target(&opciones),
             PathBuf::from("/tmp/descargas").join(EXPORT_DIR)
         );
+    }
+
+    #[test]
+    fn opciones_antiguas_conservan_la_configuracion() {
+        let o: Options = serde_json::from_str(r#"{"deepl_key":"MI_CLAVE","font_scale":"xlarge"}"#)
+            .expect("un options.json antiguo debe seguir siendo válido");
+        assert!(o.offline_cache);
+        assert!(o.copy_to_downloads);
+        assert_eq!(o.deepl_key, "MI_CLAVE");
+        assert_eq!(o.font_scale, "xlarge");
     }
 
     #[test]

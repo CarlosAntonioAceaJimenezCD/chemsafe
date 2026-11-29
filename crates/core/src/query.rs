@@ -5,6 +5,7 @@
 //! producto industrial para usar el endpoint adecuado en cada caso.
 
 use crate::{alias_for, normalize};
+use std::sync::OnceLock;
 
 /// Tipo de consulta detectado; determina el endpoint de PubChem a utilizar.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -167,6 +168,7 @@ pub fn detect_formula(query: &str) -> Option<String> {
     }
     let mut i = 0;
     let mut simbolos = 0;
+    let mut profundidad: i32 = 0;
     while i < b.len() {
         match b[i] {
             c if c.is_ascii_uppercase() => {
@@ -179,7 +181,18 @@ pub fn detect_formula(query: &str) -> Option<String> {
                     i += 1;
                 }
             }
-            b'(' | b')' => {
+            b'(' => {
+                profundidad += 1;
+                i += 1;
+                while i < b.len() && b[i].is_ascii_digit() {
+                    i += 1;
+                }
+            }
+            b')' => {
+                if profundidad == 0 {
+                    return None;
+                }
+                profundidad -= 1;
                 i += 1;
                 while i < b.len() && b[i].is_ascii_digit() {
                     i += 1;
@@ -187,6 +200,9 @@ pub fn detect_formula(query: &str) -> Option<String> {
             }
             _ => return None,
         }
+    }
+    if profundidad != 0 {
+        return None;
     }
     if simbolos > 0 { Some(q) } else { None }
 }
@@ -294,6 +310,13 @@ mod tests {
     }
 
     #[test]
+    fn formulas_con_parentesis_desbalanceados_se_rechazan() {
+        assert_eq!(detect_formula("Ca(OH)2"), Some("Ca(OH)2".to_string()));
+        assert!(detect_formula("H(SO4").is_none());
+        assert!(detect_formula("H)SO4(").is_none());
+    }
+
+    #[test]
     fn distancia_edicion_basica() {
         assert_eq!(distancia_edicion("acetona", "acetona"), 0);
         assert_eq!(distancia_edicion("acetona", "aceton"), 1);
@@ -329,18 +352,71 @@ pub fn distancia_edicion(a: &str, b: &str) -> usize {
     anterior[b.len()]
 }
 
+struct IndiceSugerencias {
+    cas: Vec<(String, String)>,
+    nombres: Vec<(String, String, String)>,
+}
+
+fn indice_sugerencias() -> &'static IndiceSugerencias {
+    static INDICE: OnceLock<IndiceSugerencias> = OnceLock::new();
+    INDICE.get_or_init(|| {
+        let sustancias = crate::cameo_substances();
+        IndiceSugerencias {
+            cas: sustancias
+                .iter()
+                .map(|s| (s.cas.clone(), normalize(s.cas.trim())))
+                .collect(),
+            nombres: sustancias
+                .iter()
+                .map(|s| (s.cas.clone(), s.nombre.clone(), normalize(&s.nombre)))
+                .collect(),
+        }
+    })
+}
+
+/// Levenshtein acotada: devuelve `None` en cuanto supera `max`.
+fn distancia_hasta(a: &str, b: &str, max: usize) -> Option<usize> {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    if a.len().abs_diff(b.len()) > max {
+        return None;
+    }
+    let mut anterior: Vec<usize> = (0..=b.len()).collect();
+    let mut actual = vec![0usize; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        actual[0] = i + 1;
+        let mut minima_fila = actual[0];
+        for (j, cb) in b.iter().enumerate() {
+            let coste = usize::from(ca != cb);
+            actual[j + 1] = (anterior[j + 1] + 1)
+                .min(actual[j] + 1)
+                .min(anterior[j] + coste);
+            minima_fila = minima_fila.min(actual[j + 1]);
+        }
+        if minima_fila > max {
+            return None;
+        }
+        std::mem::swap(&mut anterior, &mut actual);
+    }
+    Some(anterior[b.len()])
+}
+
 /// Sugiere números CAS cercanos al texto escrito (a distancia <= 2).
 pub fn sugerir_cas(query: &str, limite: usize) -> Vec<(String, String)> {
     let buscado = normalize(query.trim());
     if buscado.len() < 4 {
         return Vec::new();
     }
-    let mut candidatos: Vec<(usize, String, String)> = crate::cameo_substances()
+    let mut candidatos: Vec<(usize, String, String)> = indice_sugerencias()
+        .cas
         .iter()
-        .filter_map(|s| {
-            let distancia = distancia_edicion(&buscado, &normalize(&s.cas));
-            if distancia <= 2 && distancia < buscado.len() {
-                Some((distancia, s.cas.clone(), s.nombre.clone()))
+        .filter_map(|(cas, normalizado)| {
+            let distancia = distancia_hasta(&buscado, normalizado, 2)?;
+            if distancia < buscado.len() {
+                let nombre = crate::cameo_substance_for_cas(cas)
+                    .map(|s| s.nombre.clone())
+                    .unwrap_or_default();
+                Some((distancia, cas.clone(), nombre))
             } else {
                 None
             }
@@ -360,13 +436,13 @@ pub fn sugerir_nombres(query: &str, limite: usize) -> Vec<(String, String)> {
     if buscado.len() < 5 {
         return Vec::new();
     }
-    let mut candidatos: Vec<(usize, String, String)> = crate::cameo_substances()
+    let mut candidatos: Vec<(usize, String, String)> = indice_sugerencias()
+        .nombres
         .iter()
-        .filter_map(|s| {
-            let nombre = normalize(&s.nombre);
-            let distancia = distancia_edicion(&buscado, &nombre);
-            if distancia <= 3 && distancia < nombre.len().min(buscado.len()) {
-                Some((distancia, s.cas.clone(), s.nombre.clone()))
+        .filter_map(|(cas, nombre, normalizado)| {
+            let distancia = distancia_hasta(&buscado, normalizado, 3)?;
+            if distancia < normalizado.len().min(buscado.len()) {
+                Some((distancia, cas.clone(), nombre.clone()))
             } else {
                 None
             }

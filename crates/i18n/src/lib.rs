@@ -37,7 +37,9 @@ fn catalogo_textos() -> &'static CatalogoTextos {
 }
 
 fn normalizar_lang(lang: &str) -> &'static str {
-    match lang {
+    let minusculas = lang.trim().to_ascii_lowercase();
+    let base = minusculas.split(['-', '_']).next().unwrap_or(&minusculas);
+    match base {
         "en" => "en",
         "fr" => "fr",
         "de" => "de",
@@ -46,17 +48,12 @@ fn normalizar_lang(lang: &str) -> &'static str {
     }
 }
 
-/// Resuelve `auto` al idioma derivado del país (`es`/`en`).
+/// Resuelve `auto` al idioma del país; códigos regionales y mayúsculas también.
 pub fn idioma_efectivo(sel: &str, country_lang: &str) -> &'static str {
     if sel != "auto" {
         return normalizar_lang(sel);
     }
-    // «Auto» solo puede resolverse al idioma del país (es/en).
-    if country_lang == "en" {
-        "en"
-    } else {
-        "es"
-    }
+    normalizar_lang(country_lang)
 }
 
 /// Texto fijo sin red. Devuelve `""` si la clave no existe.
@@ -250,7 +247,18 @@ impl Translator for GoogleTranslator {
             urlencoding::encode(texto.trim())
         );
         let datos = self.http.get_json(&url).await.ok()?;
-        let texto_traducido = datos.get(0)?.get(0)?.get(0)?.as_str()?.trim();
+        let unido = datos
+            .get(0)
+            .and_then(|v| v.as_array())
+            .map(|frases| {
+                frases
+                    .iter()
+                    .filter_map(|f| f.get(0).and_then(|t| t.as_str()))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .unwrap_or_default();
+        let texto_traducido = unido.trim();
         if texto_traducido.is_empty() {
             return None;
         }
@@ -497,7 +505,9 @@ mod tests {
         assert_eq!(texto_fijo_count("clave_inexistente", "fr", 3), "");
         assert_eq!(idioma_efectivo("auto", "en"), "en");
         assert_eq!(idioma_efectivo("fr", "en"), "fr");
-        assert_eq!(idioma_efectivo("auto", "fr"), "es");
+        assert_eq!(idioma_efectivo("auto", "fr"), "fr");
+        assert_eq!(texto_fijo("select_country", "EN"), "Select your country");
+        assert_eq!(texto_fijo("select_country", "en-US"), "Select your country");
     }
 
     #[test]
