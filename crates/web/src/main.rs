@@ -801,7 +801,7 @@ fn descargar_documento(
                 Err(e) => {
                     if auto {
                         let _ = enviar_feedback(
-                            &opciones().feedback_email,
+                            &opciones.feedback_email,
                             "Error al descargar documento",
                             &e,
                         );
@@ -1652,7 +1652,7 @@ fn App() -> Element {
         let contraste = if o.high_contrast { "high" } else { "normal" };
         let movimiento = if o.reduce_motion { "reduce" } else { "auto" };
         dioxus::document::eval(&format!(
-            "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};d.lang={:?};var m=document.querySelector('meta[name=viewport]');if(m){m.content='width=device-width, initial-scale=1, viewport-fit=cover';}",
+            "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};d.lang={:?};var m=document.querySelector('meta[name=viewport]');if(m){{m.content='width=device-width, initial-scale=1, viewport-fit=cover';}}",
             o.font_scale, contraste, movimiento, lang_ui
         ));
     });
