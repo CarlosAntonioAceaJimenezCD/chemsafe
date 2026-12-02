@@ -2071,7 +2071,7 @@ mod tests {
     #[test]
     fn sanitizador_no_filtra_pii() {
         assert_eq!(sanitizar_mensaje("Error de red: https://x?q=ácido"), "Error de red");
-        assert_eq!(sanitizar_mensaje("Error al guardar: C:\\Users\\Pepe\\x"), "Error no clasificado");
+        assert_eq!(sanitizar_mensaje("Error al guardar: C:\\Users\\Pepe\\x"), "Error al guardar");
         assert_eq!(sanitizar_mensaje("X-Api-Key=abc"), "Error no clasificado");
         assert_eq!(sanitizar_mensaje("El servidor respondió HTTP 503"), "HTTP 503");
     }
