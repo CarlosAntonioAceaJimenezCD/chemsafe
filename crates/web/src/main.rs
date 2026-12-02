@@ -1606,6 +1606,8 @@ fn App() -> Element {
         "add_favorite"
     };
     let escenario_nota = txt(&format!("scenario_note_{}", escenario()), lang_ui);
+    let pendientes_txt = txt("reportes_pendientes", lang_ui)
+        .replace("{count}", &cargar_reportes().len().to_string());
     // Solo se recalcula cuando cambian las señales que realmente afectan
     // a las sugerencias, no en cada re-render del comparador o la ficha.
     let sugerencias = use_memo(move || {
@@ -3509,10 +3511,7 @@ fn App() -> Element {
                                 },
                                 "{txt(\"reportes_borrar\", lang_ui)}"
                             }
-                            span {
-                                txt("reportes_pendientes", lang_ui)
-                                    .replace("{count}", &cargar_reportes().len().to_string())
-                            }
+                            span { "{pendientes_txt}" }
                         }
                         details { class: "tutorial-cas",
                             summary { "{txt(\"reportes_privacidad_titulo\", lang_ui)}" }
