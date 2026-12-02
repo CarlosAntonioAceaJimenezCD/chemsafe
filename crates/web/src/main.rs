@@ -451,7 +451,7 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 .opciones{display:flex;flex-direction:column;gap:var(--sp-3);margin:var(--sp-4) 0}
 .opcion{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--step-0);color:var(--ink);flex-wrap:wrap}
 .opcion input[type=checkbox]{width:18px;height:18px;accent-color:var(--green-600)}
-.opcion input[type=text],.opcion input[type=password],.opcion select{flex:1;min-width:220px;
+.opcion input[type=text],.opcion input[type=password],.opcion input[type=url],.opcion select{flex:1;min-width:220px;
   background:var(--input-bg);color:var(--ink);border:1px solid var(--line);
   border-radius:var(--r-sm);padding:8px 11px;font-size:var(--step-0);font-family:inherit}
 .estado-descarga{font-size:var(--step--1);color:var(--ok);margin:var(--sp-1) 0}
@@ -655,6 +655,14 @@ struct AppOptions {
     estrella_cerrada: bool,
     #[serde(default)]
     feedback_email: String,
+    #[serde(default)]
+    auto_report_http: bool,
+    #[serde(default)]
+    feedback_endpoint: String,
+    #[serde(default)]
+    consent_version: u32,
+    #[serde(default)]
+    consent_ts: u64,
 }
 
 fn font_scale_default() -> String {
@@ -679,6 +687,10 @@ impl Default for AppOptions {
             favorites: Vec::new(),
             estrella_cerrada: false,
             feedback_email: String::new(),
+            auto_report_http: false,
+            feedback_endpoint: String::new(),
+            consent_version: 0,
+            consent_ts: 0,
         }
     }
 }
@@ -706,6 +718,10 @@ impl From<&AppOptions> for chemsafe_storage::Options {
             favorites: o.favorites.clone(),
             estrella_cerrada: o.estrella_cerrada,
             feedback_email: o.feedback_email.clone(),
+            auto_report_http: o.auto_report_http,
+            feedback_endpoint: o.feedback_endpoint.clone(),
+            consent_version: o.consent_version,
+            consent_ts: o.consent_ts,
         }
     }
 }
@@ -742,6 +758,10 @@ fn cargar_opciones() -> AppOptions {
         favorites: o.favorites,
         estrella_cerrada: o.estrella_cerrada,
         feedback_email: o.feedback_email,
+        auto_report_http: o.auto_report_http,
+        feedback_endpoint: o.feedback_endpoint,
+        consent_version: o.consent_version,
+        consent_ts: o.consent_ts,
     }
 }
 
@@ -922,6 +942,272 @@ fn enviar_feedback(correo: &str, asunto: &str, cuerpo: &str) -> Result<&'static 
     #[cfg(not(target_arch = "wasm32"))]
     let _ = webbrowser::open(&url);
     Ok("Se abrió tu correo; revisa y envía el mensaje.")
+}
+
+
+// ---------------------------------------------------------------------------
+// Reportes automáticos opcionales (opt-in), sin PII.
+// ---------------------------------------------------------------------------
+
+static CONTEXTO_REPORTE: std::sync::OnceLock<std::sync::Mutex<(String, String)>> =
+    std::sync::OnceLock::new();
+
+fn fijar_contexto_reporte(continente: &str, idioma: &str) {
+    let guard = CONTEXTO_REPORTE
+        .get_or_init(|| std::sync::Mutex::new((String::new(), String::new())))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let mut g = guard;
+    g.0 = continente.to_string();
+    g.1 = idioma.to_string();
+}
+
+fn contexto_reporte() -> (String, String) {
+    CONTEXTO_REPORTE
+        .get()
+        .and_then(|m| m.lock().ok().map(|g| g.clone()))
+        .unwrap_or_default()
+}
+
+fn epoch_segs() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        (js_sys::Date::new_0().get_time() / 1000.0) as u64
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn plataforma() -> &'static str { "web" }
+#[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
+fn plataforma() -> &'static str { "windows" }
+#[cfg(all(not(target_arch = "wasm32"), target_os = "macos"))]
+fn plataforma() -> &'static str { "macos" }
+#[cfg(all(not(target_arch = "wasm32"), target_os = "android"))]
+fn plataforma() -> &'static str { "android" }
+#[cfg(all(not(target_arch = "wasm32"), target_os = "ios"))]
+fn plataforma() -> &'static str { "ios" }
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "windows"), not(target_os = "macos"),
+          not(target_os = "android"), not(target_os = "ios")))]
+fn plataforma() -> &'static str { "linux" }
+
+fn tipo_de(mensaje: &str) -> &'static str {
+    let m = mensaje.to_ascii_lowercase();
+    if m.starts_with("error de red") || m.starts_with("error al crear el cliente") { "red" }
+    else if m.starts_with("http ") || m.starts_with("error http") { "http" }
+    else if m.starts_with("error al guardar") || m.starts_with("error al leer") { "io" }
+    else if m.starts_with("url no válida") || m.starts_with("solo se permiten") { "validacion" }
+    else { "otro" }
+}
+
+fn endpoint_valido(endpoint: &str) -> bool {
+    let e = endpoint.trim();
+    if e.is_empty() || e.len() > 2048 || e.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    let Some(resto) = e.strip_prefix("https://") else { return false; };
+    if resto.contains(['?', '#', '@']) { return false; }
+    let (autoridad, _ruta) = resto.split_once('/').unwrap_or((resto, ""));
+    let host = autoridad.split(':').next().unwrap_or("").to_ascii_lowercase();
+    if host.is_empty() || host.starts_with('[') || host.contains(':') { return false; }
+    if host == "localhost" || host.ends_with(".localhost") { return false; }
+    if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with("127.") { return false; }
+    host.split('.').all(|parte| {
+        !parte.is_empty() && parte.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+const CLAVE_REPORTES: &str = "chemsafe-reportes";
+
+#[cfg(target_arch = "wasm32")]
+fn cargar_reportes() -> Vec<chemsafe_core::ReporteError> {
+    web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .and_then(|s| s.get_item(CLAVE_REPORTES).ok().flatten())
+        .and_then(|txt| serde_json::from_str(&txt).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn guardar_reportes(reportes: &[chemsafe_core::ReporteError]) {
+    if let (Some(storage), Ok(json)) = (
+        web_sys::window().and_then(|w| w.local_storage().ok().flatten()),
+        serde_json::to_string(reportes),
+    ) {
+        let _ = storage.set_item(CLAVE_REPORTES, &json);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn borrar_reportes() {
+    if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = storage.remove_item(CLAVE_REPORTES);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn cargar_reportes() -> Vec<chemsafe_core::ReporteError> { chemsafe_storage::load_reports() }
+#[cfg(not(target_arch = "wasm32"))]
+fn guardar_reportes(reportes: &[chemsafe_core::ReporteError]) {
+    let _ = chemsafe_storage::replace_reports(reportes);
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn borrar_reportes() { chemsafe_storage::clear_reports(); }
+
+/// ÚNICO punto de entrada: solo encola, nunca hace red.
+fn registrar_error(modulo: &'static str, mensaje: &str) {
+    let op = cargar_opciones();
+    if !op.auto_report_http || !endpoint_valido(&op.feedback_endpoint) { return; }
+    let limpio = chemsafe_core::sanitizar_mensaje(mensaje);
+    let (continente, idioma) = contexto_reporte();
+    let ts = epoch_segs();
+    let reporte = chemsafe_core::ReporteError {
+        ts,
+        plataforma: plataforma().to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        continente,
+        idioma,
+        modulo: modulo.to_string(),
+        tipo: tipo_de(&limpio).to_string(),
+        mensaje: limpio,
+        veces: 1,
+        intentos: 0,
+        ultimo_intento: 0,
+    };
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mut v = cargar_reportes();
+        chemsafe_core::insertar_reporte(&mut v, reporte, ts);
+        guardar_reportes(&v);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = chemsafe_storage::push_report(reporte, ts);
+    }
+}
+
+fn marcar_consentimiento(activado: bool) {
+    let mut o = cargar_opciones();
+    if activado && o.consent_version == 0 {
+        o.consent_version = 1;
+        o.consent_ts = epoch_segs();
+        guardar_opciones(&o);
+    } else if !activado {
+        o.consent_version = 0;
+        o.consent_ts = 0;
+        guardar_opciones(&o);
+    }
+}
+
+const TIMEOUT_REPORTES_SEGS: u64 = 8;
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn enviar_post(endpoint: &str, cuerpo: &str) -> Result<(), String> {
+    use std::time::Duration;
+    let cliente = reqwest::Client::builder()
+        .timeout(Duration::from_secs(TIMEOUT_REPORTES_SEGS))
+        .connect_timeout(Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Error al crear el cliente".to_string())?;
+    let respuesta = cliente
+        .post(endpoint)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .body(cuerpo.to_string())
+        .send()
+        .await
+        .map_err(|_| "Error de red".to_string())?;
+    if !respuesta.status().is_success() {
+        return Err(format!("HTTP {}", respuesta.status().as_u16()));
+    }
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn enviar_post(endpoint: &str, cuerpo: &str) -> Result<(), String> {
+    let control = web_sys::AbortController::new()
+        .map_err(|_| "Error al crear el cliente".to_string())?;
+    let señal = control.signal();
+    let temporizador = gloo_timers::callback::Timeout::new(
+        (TIMEOUT_REPORTES_SEGS * 1000) as u32,
+        move || control.abort(),
+    );
+    let respuesta = gloo_net::http::Request::post(endpoint)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .credentials(web_sys::RequestCredentials::Omit)
+        .abort_signal(Some(&señal))
+        .body(cuerpo.to_string())
+        .map_err(|_| "Error de red".to_string())?
+        .send()
+        .await
+        .map_err(|_| "Error de red".to_string())?;
+    drop(temporizador);
+    if !respuesta.ok() {
+        return Err(format!("HTTP {}", respuesta.status()));
+    }
+    Ok(())
+}
+
+fn backoff_segs(intentos: u8) -> u64 {
+    300u64.saturating_mul(1u64 << intentos.min(4))
+}
+
+async fn enviar_pendientes() -> Result<usize, String> {
+    let op = cargar_opciones();
+    if !op.auto_report_http { return Ok(0); }
+    let endpoint = op.feedback_endpoint.trim().to_string();
+    if !endpoint_valido(&endpoint) { return Err("URL no válida".to_string()); }
+    let todos = cargar_reportes();
+    let ahora = epoch_segs();
+    let elegibles: Vec<_> = todos
+        .iter()
+        .filter(|r| {
+            let desde = if r.ultimo_intento == 0 { r.ts } else { r.ultimo_intento };
+            ahora.saturating_sub(desde) >= backoff_segs(r.intentos)
+        })
+        .cloned()
+        .collect();
+    if elegibles.is_empty() { return Ok(0); }
+    let cuerpo = serde_json::to_string(&serde_json::json!({
+        "esquema": 1,
+        "fuente": "chemsafe",
+        "reportes": elegibles,
+    }))
+    .map_err(|_| "Error al guardar".to_string())?;
+    match enviar_post(&endpoint, &cuerpo).await {
+        Ok(()) => {
+            let enviadas: std::collections::HashSet<String> =
+                elegibles.iter().map(|r| r.clave()).collect();
+            let restantes: Vec<_> = todos
+                .into_iter()
+                .filter(|r| !enviadas.contains(&r.clave()))
+                .collect();
+            guardar_reportes(&restantes);
+            Ok(elegibles.len())
+        }
+        Err(error) => {
+            let falladas: std::collections::HashSet<String> =
+                elegibles.iter().map(|r| r.clave()).collect();
+            let mut actualizados = todos;
+            for r in &mut actualizados {
+                if falladas.contains(&r.clave()) {
+                    r.intentos = r.intentos.saturating_add(1);
+                    r.ultimo_intento = ahora;
+                }
+            }
+            guardar_reportes(&actualizados);
+            Err(error) // nunca llama a registrar_error: evita bucle
+        }
+    }
 }
 
 /// Abre el issue con el reporte ya redactado, en web o en nativo.
@@ -1239,6 +1525,9 @@ fn App() -> Element {
     let mut guardados: Signal<Vec<SavedDocView>> = use_signal(cargar_guardados);
     #[allow(unused_mut)]
     let mut estado_descarga: Signal<String> = use_signal(String::new);
+    let mut reportes_estado: Signal<String> = use_signal(String::new);
+    let mut reportes_enviando: Signal<bool> = use_signal(|| false);
+    let mut reintento_inicial: Signal<bool> = use_signal(|| false);
 
     let country = selected_id()
         .and_then(|id| core::country_by_id(&id))
@@ -1424,7 +1713,7 @@ fn App() -> Element {
                                         break;
                                     }
                                 }
-                                Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
+                                Err(_) => { if id == busqueda_id() { online_error_red.set(true); registrar_error("pug", "Error de red"); } },
                             }
                         }
                         if !cids.is_empty() {
@@ -1439,7 +1728,7 @@ fn App() -> Element {
                         );
                         match http_get_json(&url).await {
                             Ok(v) => cids = cids_de(v),
-                            Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
+                            Err(_) => { if id == busqueda_id() { online_error_red.set(true); registrar_error("pug", "Error de red"); } },
                         }
                         if !cids.is_empty() {
                             nota = format!(
@@ -1468,7 +1757,7 @@ fn App() -> Element {
                                             break;
                                         }
                                     }
-                                    Err(_) => { if id == busqueda_id() { online_error_red.set(true); } },
+                                    Err(_) => { if id == busqueda_id() { online_error_red.set(true); registrar_error("pug", "Error de red"); } },
                                 }
                             }
                             if !cids.is_empty() {
@@ -1498,7 +1787,10 @@ fn App() -> Element {
                         )
                         .ok(),
                         Err(_) => {
-                            if id == busqueda_id() { online_error_red.set(true); }
+                            if id == busqueda_id() {
+                                online_error_red.set(true);
+                                registrar_error("pug", "Error de red");
+                            }
                             None
                         },
                     };
@@ -1514,7 +1806,10 @@ fn App() -> Element {
                     )
                     .unwrap_or_default(),
                     Err(_) => {
-                        if id == busqueda_id() { online_error_red.set(true); }
+                        if id == busqueda_id() {
+                            online_error_red.set(true);
+                            registrar_error("pug", "Error de red");
+                        }
                         Vec::new()
                     },
                 };
@@ -1524,8 +1819,9 @@ fn App() -> Element {
                     if c.cas.is_empty() {
                         let clave = opciones().cas_api_key.clone();
                         if !clave.trim().is_empty() {
-                            if let Some(rn) = cas_from_common_chemistry(&c.title, &clave).await {
-                                c.cas = rn;
+                            match cas_from_common_chemistry(&c.title, &clave).await {
+                                Some(rn) => c.cas = rn,
+                                None => registrar_error("cas", "Error de red"),
                             }
                         }
                     }
@@ -1610,7 +1906,8 @@ fn App() -> Element {
         ficha_gen += 1;
         let generacion = ficha_gen();
         spawn(async move {
-            let localizada = chemsafe_i18n::localizar_ficha(cruda, lang).await;
+            let (localizada, fallo) = chemsafe_i18n::localizar_ficha(cruda, lang).await;
+            if fallo { registrar_error("i18n", "Error de red"); }
             if generacion != ficha_gen() { return; }
             online_ficha.set(Some(localizada));
         });
@@ -1731,6 +2028,25 @@ fn App() -> Element {
             "var d=document.documentElement;d.dataset.font={:?};d.dataset.contrast={:?};d.dataset.motion={:?};d.lang={:?};var m=document.querySelector('meta[name=viewport]');if(m){{m.content='width=device-width, initial-scale=1, viewport-fit=cover';}}",
             o.font_scale, contraste, movimiento, lang
         ));
+    });
+
+    // Reintenta los reportes pendientes al iniciar, solo con opt-in activo.
+    use_effect(move || {
+        fijar_contexto_reporte(&country.continente, lang_ui);
+        if reintento_inicial() { return; }
+        reintento_inicial.set(true);
+        spawn(async move {
+            if reportes_enviando() { return; }
+            reportes_enviando.set(true);
+            match enviar_pendientes().await {
+                Ok(0) => {}
+                Ok(n) => reportes_estado.set(
+                    txt("reportes_enviados", lang_ui).replace("{count}", &n.to_string())),
+                Err(e) => reportes_estado.set(
+                    format!("{}: {}", txt("reportes_error_envio", lang_ui), e)),
+            }
+            reportes_enviando.set(false);
+        });
     });
 
     // Ctrl/Cmd+K enfoca el buscador; solo afecta al documento de la app.
@@ -2094,7 +2410,12 @@ fn App() -> Element {
                                                 Ok(v) => serde_json::from_value(
                                                     v.get("data").cloned().unwrap_or_default()
                                                 ).unwrap_or_default(),
-                                                Err(_) => Vec::new(),
+                                                Err(_) => {
+                                                    if id == boe_id() {
+                                                        registrar_error("boe", "Error de red");
+                                                    }
+                                                    Vec::new()
+                                                },
                                             };
                                         if id != boe_id() {
                                             return;
@@ -2453,11 +2774,14 @@ fn App() -> Element {
                                                         "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/{}/JSON",
                                                         c.cid
                                                     );
-                                                    if let Ok(view) = http_get_json(&url).await {
-                                                        if g != vista_gen() { return; }
-                                                        ficha_cruda.set(Some(
-                                                            core::substance_from_pubchem_view(&c, &view, l),
-                                                        ));
+                                                    match http_get_json(&url).await {
+                                                        Ok(view) => {
+                                                            if g != vista_gen() { return; }
+                                                            ficha_cruda.set(Some(
+                                                                core::substance_from_pubchem_view(&c, &view, l),
+                                                            ));
+                                                        }
+                                                        Err(_) => registrar_error("pug_view", "Error de red"),
                                                     }
                                                 });
                                             }
@@ -3115,6 +3439,94 @@ fn App() -> Element {
                             },
                         }
                     }
+                    label { class: "opcion",
+                        input {
+                            r#type: "checkbox",
+                            checked: opciones().auto_report_http,
+                            onchange: move |e| {
+                                let mut o = opciones();
+                                o.auto_report_http = e.checked();
+                                guardar_opciones(&o);
+                                opciones.set(o);
+                                if e.checked() { marcar_consentimiento(true); }
+                                else { borrar_reportes(); marcar_consentimiento(false); }
+                            },
+                        }
+                        "{txt(\"opt_auto_report_http\", lang_ui)}"
+                    }
+                    p { class: "multi-nota", "{txt(\"opt_auto_report_http_help\", lang_ui)}" }
+
+                    if opciones().auto_report_http {
+                        label { class: "opcion",
+                            span { "{txt(\"feedback_endpoint_label\", lang_ui)}" }
+                            input {
+                                r#type: "url",
+                                value: opciones().feedback_endpoint.clone(),
+                                placeholder: "https://feedback.ejemplo.com/api/chemsafe",
+                                onchange: move |e| {
+                                    let mut o = opciones();
+                                    o.feedback_endpoint = e.value();
+                                    guardar_opciones(&o);
+                                    opciones.set(o);
+                                },
+                            }
+                        }
+                        if !opciones().feedback_endpoint.trim().is_empty()
+                            && !endpoint_valido(&opciones().feedback_endpoint)
+                        {
+                            p { class: "multi-nota", role: "alert", "{txt(\"reportes_endpoint_invalido\", lang_ui)}" }
+                        }
+                        p { class: "multi-nota", "{txt(\"reportes_csp_aviso\", lang_ui)}" }
+
+                        div { class: "opcion",
+                            button {
+                                class: "boton boton-secundario",
+                                disabled: reportes_enviando(),
+                                onclick: move |_| {
+                                    if reportes_enviando() { return; }
+                                    reportes_enviando.set(true);
+                                    reportes_estado.set(txt("reportes_enviando", lang_ui).to_string());
+                                    spawn(async move {
+                                        match enviar_pendientes().await {
+                                            Ok(0) => reportes_estado.set(
+                                                txt("reportes_no_pendientes", lang_ui).to_string()),
+                                            Ok(n) => reportes_estado.set(
+                                                txt("reportes_enviados", lang_ui)
+                                                    .replace("{count}", &n.to_string())),
+                                            Err(e) => reportes_estado.set(
+                                                format!("{}: {}", txt("reportes_error_envio", lang_ui), e)),
+                                        }
+                                        reportes_enviando.set(false);
+                                    });
+                                },
+                                "{txt(\"reportes_send_pending\", lang_ui)}"
+                            }
+                            button {
+                                class: "boton boton-secundario",
+                                onclick: move |_| {
+                                    borrar_reportes();
+                                    reportes_estado.set(txt("reportes_borrados", lang_ui).to_string());
+                                },
+                                "{txt(\"reportes_borrar\", lang_ui)}"
+                            }
+                            span {
+                                txt("reportes_pendientes", lang_ui)
+                                    .replace("{count}", &cargar_reportes().len().to_string())
+                            }
+                        }
+                        details { class: "tutorial-cas",
+                            summary { "{txt(\"reportes_privacidad_titulo\", lang_ui)}" }
+                            p { class: "multi-nota", "{txt(\"reportes_privacidad\", lang_ui)}" }
+                            a {
+                                href: "https://github.com/CarlosAntonioAceaJimenezCD/chemsafe/blob/main/docs/privacidad-reportes.md",
+                                target: "_blank",
+                                rel: "noopener noreferrer",
+                                "{txt(\"reportes_privacidad_link\", lang_ui)}"
+                            }
+                        }
+                    }
+                    p { class: "multi-nota", aria_live: "polite", "{reportes_estado()}" }
+
                     if !cfg!(target_arch = "wasm32") {
                         button {
                             class: "boton boton-secundario",

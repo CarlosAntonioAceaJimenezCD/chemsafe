@@ -652,7 +652,8 @@ fn reescribir_cadenas(
 
 /// Traduce un lote de textos con una sola petición a Google (sl=auto).
 /// Si el proveedor falla o el número de grupos no coincide, conserva los originales.
-async fn traducir_lote(textos: &[String], destino: &str) -> Vec<String> {
+async fn traducir_lote(textos: &[String], destino: &str) -> (Vec<String>, bool) {
+    let mut fallo = false;
     let indices: Vec<usize> = textos
         .iter()
         .enumerate()
@@ -670,12 +671,14 @@ async fn traducir_lote(textos: &[String], destino: &str) -> Vec<String> {
         }
         let datos = match HttpClient::default().get_json(&url).await {
             Ok(d) => d,
-            Err(_) => continue,
+            Err(_) => { fallo = true; continue; },
         };
         let Some(grupos) = datos.get(0).and_then(|v| v.as_array()) else {
+            fallo = true;
             continue;
         };
         if grupos.len() != grupo.len() {
+            fallo = true;
             continue;
         }
         for (&i, g) in grupo.iter().zip(grupos) {
@@ -694,25 +697,25 @@ async fn traducir_lote(textos: &[String], destino: &str) -> Vec<String> {
             }
         }
     }
-    salida
+    (salida, fallo)
 }
 
 /// Localiza los 16 apartados de una ficha al idioma dado. Los códigos y
 /// identificadores químicos se conservan literalmente.
-pub async fn localizar_ficha(mut ficha: core::Substance, lang: &str) -> core::Substance {
+pub async fn localizar_ficha(mut ficha: core::Substance, lang: &str) -> (core::Substance, bool) {
     let lang = idioma_efectivo(lang, "es");
     let Ok(mut secciones) = serde_json::to_value(&ficha.secciones) else {
-        return ficha;
+        return (ficha, true);
     };
     let mut originales = Vec::new();
     recolectar_cadenas(&secciones, &mut originales);
     if originales.is_empty() {
-        return ficha;
+        return (ficha, false);
     }
-    let traducciones = traducir_lote(&originales, lang).await;
+    let (traducciones, fallo) = traducir_lote(&originales, lang).await;
     reescribir_cadenas(&mut secciones, &mut traducciones.into_iter());
     if let Ok(nuevas) = serde_json::from_value(secciones) {
         ficha.secciones = nuevas;
     }
-    ficha
+    (ficha, fallo)
 }

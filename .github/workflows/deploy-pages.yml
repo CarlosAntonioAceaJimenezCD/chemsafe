@@ -73,9 +73,17 @@ jobs:
         run: cp target/dx/chemsafe-web/release/web/public/index.html target/dx/chemsafe-web/release/web/public/404.html
 
       - name: Política de seguridad (CSP)
+        env:
+          FEEDBACK_ORIGIN: ${{ vars.FEEDBACK_ORIGIN }}
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
+          origen = os.environ.get("FEEDBACK_ORIGIN", "").strip().rstrip("/")
+          extra = ""
+          if (origen.startswith("https://") and "//" not in origen[8:]
+                  and "@" not in origen and "?" not in origen and "#" not in origen):
+              extra = " " + origen
           csp = (
               "default-src 'self'; "
               "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; "
@@ -84,7 +92,7 @@ jobs:
               "connect-src 'self' https://pubchem.ncbi.nlm.nih.gov "
               "https://translate.googleapis.com https://www.boe.es "
               "https://commonchemistry.cas.org https://api-free.deepl.com "
-              "https://api.deepl.com; "
+              "https://api.deepl.com" + extra + "; "
               "font-src 'self' data:; object-src 'none'; base-uri 'self'; "
               "form-action 'self'; navigate-to 'self' mailto:; upgrade-insecure-requests"
           )

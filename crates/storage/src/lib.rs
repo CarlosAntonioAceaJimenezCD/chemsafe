@@ -15,10 +15,11 @@ use std::path::{Path, PathBuf};
 
 const APP_DIR: &str = "chemsafe";
 /// Carpeta propia que se crea dentro del directorio de descargas.
-pub const EXPORT_DIR: &str = "Sustancias Peligrosas";
+pub const EXPORT_DIR: &str = "ChemSafe";
 const DOCS_DIR: &str = "documents";
 const INDEX_FILE: &str = "index.json";
 const OPTIONS_FILE: &str = "options.json";
+const REPORTS_FILE: &str = "reports.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -88,6 +89,17 @@ pub struct Options {
     /// Correo público al que enviar el feedback (sin autenticación).
     #[serde(default)]
     pub feedback_email: String,
+    /// Envío silencioso de reportes por HTTPS. Opt-in explícito (no reutiliza `auto_report`).
+    #[serde(default)]
+    pub auto_report_http: bool,
+    /// Endpoint HTTPS configurado por el usuario; vacío = desactivado.
+    #[serde(default)]
+    pub feedback_endpoint: String,
+    /// Versión del aviso de privacidad aceptado (evidencia de consentimiento).
+    #[serde(default)]
+    pub consent_version: u32,
+    #[serde(default)]
+    pub consent_ts: u64,
 }
 
 impl Default for Options {
@@ -108,6 +120,10 @@ impl Default for Options {
             favorites: Vec::new(),
             estrella_cerrada: false,
             feedback_email: String::new(),
+            auto_report_http: false,
+            feedback_endpoint: String::new(),
+            consent_version: 0,
+            consent_ts: 0,
         }
     }
 }
@@ -185,6 +201,56 @@ pub fn save_options(options: &Options) -> io::Result<()> {
     {
         fs::write(destino, datos)
     }
+}
+
+fn reports_path() -> PathBuf {
+    app_data_dir().join(REPORTS_FILE)
+}
+
+pub fn load_reports() -> Vec<chemsafe_core::ReporteError> {
+    fs::read_to_string(reports_path())
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_reports(reportes: &[chemsafe_core::ReporteError]) -> io::Result<()> {
+    ensure_dirs()?;
+    rechazar_symlink(&reports_path())?;
+    let datos = serde_json::to_string_pretty(reportes).unwrap_or_else(|_| "[]".to_string());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut archivo = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(reports_path())?;
+        fs::set_permissions(reports_path(), fs::Permissions::from_mode(0o600))?;
+        archivo.write_all(datos.as_bytes())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(reports_path(), datos)
+    }
+}
+
+/// Encola un reporte; ignora errores de escritura para no generar nuevos reportes.
+pub fn push_report(reporte: chemsafe_core::ReporteError, ahora: u64) -> usize {
+    let mut reportes = load_reports();
+    chemsafe_core::insertar_reporte(&mut reportes, reporte, ahora);
+    let total = reportes.len();
+    let _ = write_reports(&reportes);
+    total
+}
+
+pub fn replace_reports(reportes: &[chemsafe_core::ReporteError]) -> io::Result<()> {
+    write_reports(reportes)
+}
+
+pub fn clear_reports() {
+    let _ = fs::remove_file(reports_path());
 }
 
 /// Lista los documentos guardados para uso sin conexión.

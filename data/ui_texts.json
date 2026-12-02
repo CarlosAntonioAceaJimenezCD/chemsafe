@@ -1293,5 +1293,117 @@
     "fr": "E-mail pour recevoir des commentaires (vide = copier dans le presse-papier)",
     "de": "E-Mail zum Empfangen von Feedback (leer = in die Zwischenablage kopieren)",
     "it": "Email per ricevere feedback (vuoto = copia negli appunti)"
+  },
+  "opt_auto_report_http": {
+    "es": "Enviar errores automáticamente (sin revisión)",
+    "en": "Automatically submit bugs (no review)",
+    "fr": "Soumettre automatiquement les bugs (pas de révision)",
+    "de": "Fehler automatisch einreichen (keine Überprüfung)",
+    "it": "Invia automaticamente i bug (nessuna revisione)"
+  },
+  "opt_auto_report_http_help": {
+    "es": "Desactivado por defecto. Solo envía módulo, tipo de error, mensaje genérico, plataforma, versión, continente e idioma. Nunca envía búsquedas, rutas, correos ni claves.",
+    "en": "Disabled by default. Only send module, error type, generic message, platform, version, continent and language. It never sends searches, routes, emails or keys.",
+    "fr": "Désactivé par défaut. Envoyez uniquement le module, le type d'erreur, le message générique, la plateforme, la version, le continent et la langue. Il n'envoie jamais de recherches, d'itinéraires, d'e-mails ou de clés.",
+    "de": "Standardmäßig deaktiviert. Senden Sie nur Modul, Fehlertyp, generische Nachricht, Plattform, Version, Kontinent und Sprache. Es werden niemals Suchanfragen, Routen, E-Mails oder Schlüssel gesendet.",
+    "it": "Disabilitato per impostazione predefinita. Invia solo modulo, tipo di errore, messaggio generico, piattaforma, versione, continente e lingua. Non invia mai ricerche, percorsi, email o chiavi."
+  },
+  "feedback_endpoint_label": {
+    "es": "Endpoint HTTPS para reportes",
+    "en": "HTTPS endpoint for reports",
+    "fr": "Point de terminaison HTTPS pour les rapports",
+    "de": "HTTPS-Endpunkt für Berichte",
+    "it": "Endpoint HTTPS per i report"
+  },
+  "reportes_endpoint_invalido": {
+    "es": "El endpoint debe ser HTTPS, sin credenciales, IP local, ? ni #.",
+    "en": "The endpoint must be HTTPS, without credentials, local IP, ? neither #.",
+    "fr": "Le point de terminaison doit être HTTPS, sans informations d'identification, IP locale, ? ni l'un ni l'autre #.",
+    "de": "Der Endpunkt muss HTTPS sein, ohne Anmeldeinformationen, lokale IP, ? weder #.",
+    "it": "L'endpoint deve essere HTTPS, senza credenziali, IP locale, ? nessuno dei due #."
+  },
+  "reportes_csp_aviso": {
+    "es": "En la web pública el navegador bloquea dominios no permitidos por la CSP: usa tu propia build o pide que añadan tu dominio.",
+    "en": "On the public website, the browser blocks domains not allowed by the CSP: use your own build or ask them to add your domain.",
+    "fr": "Sur le site public, le navigateur bloque les domaines non autorisés par le CSP : utilisez votre propre build ou demandez-leur d'ajouter votre domaine.",
+    "de": "Auf der öffentlichen Website blockiert der Browser Domänen, die vom CSP nicht zugelassen sind: Verwenden Sie Ihren eigenen Build oder bitten Sie ihn, Ihre Domäne hinzuzufügen.",
+    "it": "Sul sito web pubblico, il browser blocca i domini non consentiti dal CSP: utilizza la tua build o chiedi loro di aggiungere il tuo dominio."
+  },
+  "reportes_send_pending": {
+    "es": "Enviar pendientes",
+    "en": "Send earrings",
+    "fr": "Envoyer des boucles d'oreilles",
+    "de": "Ohrringe verschicken",
+    "it": "Invia orecchini"
+  },
+  "reportes_borrar": {
+    "es": "Borrar pendientes",
+    "en": "Delete pending",
+    "fr": "Supprimer en attente",
+    "de": "Löschung steht aus",
+    "it": "Elimina in sospeso"
+  },
+  "reportes_enviando": {
+    "es": "Enviando…",
+    "en": "Sending…",
+    "fr": "Envoi…",
+    "de": "Senden…",
+    "it": "Invio…"
+  },
+  "reportes_enviados": {
+    "es": "Enviados {count} reportes.",
+    "en": "Sent {count} reports.",
+    "fr": "{count} rapports envoyés.",
+    "de": "{count} Berichte gesendet.",
+    "it": "Inviati {count} rapporti."
+  },
+  "reportes_no_pendientes": {
+    "es": "No hay reportes pendientes.",
+    "en": "There are no pending reports.",
+    "fr": "Il n'y a aucun rapport en attente.",
+    "de": "Es liegen keine ausstehenden Berichte vor.",
+    "it": "Non ci sono rapporti in sospeso."
+  },
+  "reportes_error_envio": {
+    "es": "No se pudo enviar; se reintentará más tarde.",
+    "en": "Could not send; will be retried later.",
+    "fr": "Impossible d'envoyer ; sera réessayé plus tard.",
+    "de": "Konnte nicht gesendet werden; wird später erneut versucht.",
+    "it": "Impossibile inviare; verrà riprovato più tardi."
+  },
+  "reportes_pendientes": {
+    "es": "Pendientes: {count}",
+    "en": "Earrings: {count}",
+    "fr": "Boucles d'oreilles : {count}",
+    "de": "Ohrringe: {Anzahl}",
+    "it": "Orecchini: {count}"
+  },
+  "reportes_borrados": {
+    "es": "Reportes pendientes borrados.",
+    "en": "Pending reports deleted.",
+    "fr": "Rapports en attente supprimés.",
+    "de": "Ausstehende Berichte gelöscht.",
+    "it": "Rapporti in sospeso eliminati."
+  },
+  "reportes_privacidad_titulo": {
+    "es": "Aviso de privacidad de reportes",
+    "en": "Reporting Privacy Notice",
+    "fr": "Déclaration de confidentialité",
+    "de": "Datenschutzerklärung für Meldungen",
+    "it": "Segnalazione Informativa sulla privacy"
+  },
+  "reportes_privacidad": {
+    "es": "Con el envío automático activado, ChemSafe guarda hasta 50 reportes de error con marca de tiempo, plataforma, versión, continente e idioma, módulo, tipo y mensaje genérico. No envía búsquedas, sustancias, direcciones, correos ni claves. Puedes borrar la cola cuando quieras y retirar el consentimiento desactivando la opción. El servidor del endpoint ve tu dirección IP: consulta su política de retención.",
+    "en": "With automatic submission enabled, ChemSafe saves up to 50 error reports with timestamp, platform, version, continent and language, module, type and generic message. It does not send searches, substances, addresses, emails or keys. You can delete the queue whenever you want and withdraw consent by deactivating the option. The endpoint server sees your IP address: check its retention policy.",
+    "fr": "Lorsque la soumission automatique est activée, ChemSafe enregistre jusqu'à 50 rapports d'erreurs avec horodatage, plate-forme, version, continent et langue, module, type et message générique. Il n'envoie pas de recherches, de substances, d'adresses, d'e-mails ou de clés. Vous pouvez supprimer la file d'attente quand vous le souhaitez et retirer votre consentement en désactivant l'option. Le serveur de point final voit votre adresse IP : vérifiez sa politique de rétention.",
+    "de": "Wenn die automatische Übermittlung aktiviert ist, speichert ChemSafe bis zu 50 Fehlerberichte mit Zeitstempel, Plattform, Version, Kontinent und Sprache, Modul, Typ und allgemeiner Nachricht. Es werden keine Suchanfragen, Substanzen, Adressen, E-Mails oder Schlüssel gesendet. Sie können die Warteschlange jederzeit löschen und die Einwilligung widerrufen, indem Sie die Option deaktivieren. Der Endpunktserver sieht Ihre IP-Adresse: Überprüfen Sie seine Aufbewahrungsrichtlinie.",
+    "it": "Con l'invio automatico abilitato, ChemSafe salva fino a 50 rapporti di errore con timestamp, piattaforma, versione, continente e lingua, modulo, tipo e messaggio generico. Non invia ricerche, sostanze, indirizzi, email o chiavi. Puoi eliminare la coda quando vuoi e revocare il consenso disattivando l'opzione. Il server endpoint vede il tuo indirizzo IP: controlla la sua politica di conservazione."
+  },
+  "reportes_privacidad_link": {
+    "es": "Ver política completa",
+    "en": "See full policy",
+    "fr": "Voir la politique complète",
+    "de": "Siehe vollständige Richtlinie",
+    "it": "Vedi la politica completa"
   }
 }

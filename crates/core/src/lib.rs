@@ -36,6 +36,91 @@ pub use query::{
 };
 
 // ---------------------------------------------------------------------------
+// Reportes de error mínimos (sin PII). Compartidos por web y nativo.
+// ---------------------------------------------------------------------------
+
+pub const MAX_REPORTES: usize = 50;
+pub const MAX_MENSAJE: usize = 240;
+pub const VENTANA_DEDUPE_SEGS: u64 = 86_400; // 24 h
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReporteError {
+    pub ts: u64,
+    pub plataforma: String,
+    pub version: String,
+    pub continente: String,
+    pub idioma: String,
+    pub modulo: String,
+    pub tipo: String,
+    pub mensaje: String,
+    #[serde(default)]
+    pub veces: u32,
+    #[serde(default)]
+    pub intentos: u8,
+    #[serde(default)]
+    pub ultimo_intento: u64,
+}
+
+impl ReporteError {
+    /// Identidad estable para dedupe; `ts` queda fuera a propósito.
+    pub fn clave(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}",
+            self.modulo, self.tipo, self.mensaje, self.version, self.plataforma
+        )
+    }
+}
+
+/// Fusiona un error repetido en 24 h; conserva como máximo 50, los más recientes.
+pub fn insertar_reporte(v: &mut Vec<ReporteError>, reporte: ReporteError, ahora: u64) {
+    if let Some(previo) = v.iter_mut().find(|r| {
+        r.clave() == reporte.clave() && ahora.saturating_sub(r.ts) < VENTANA_DEDUPE_SEGS
+    }) {
+        previo.veces = previo.veces.saturating_add(1);
+        return;
+    }
+    v.push(reporte);
+    if v.len() > MAX_REPORTES {
+        v.sort_unstable_by_key(|r| r.ts);
+        v.truncate(MAX_REPORTES);
+    }
+}
+
+/// Lista blanca: solo mensajes canónicos. El `Display` original NUNCA se envía.
+pub fn sanitizar_mensaje(raw: &str) -> String {
+    const PERMITIDOS: [&str; 8] = [
+        "Error de red",
+        "Error al crear el cliente",
+        "Error al guardar",
+        "Error al leer",
+        "URL no válida",
+        "El documento supera los 50 MB",
+        "El archivo descargado no es un PDF",
+        "Solo se permiten URL HTTPS sin credenciales",
+    ];
+    let corto: String = raw.chars().take(MAX_MENSAJE).collect();
+    let candidato = corto.split(':').next().unwrap_or("").trim();
+
+    if let Some(resto) = candidato.strip_prefix("El servidor respondió HTTP ") {
+        let codigo = resto.split_whitespace().next().unwrap_or("");
+        return if codigo.len() == 3 && codigo.bytes().all(|b| b.is_ascii_digit()) {
+            format!("HTTP {codigo}")
+        } else {
+            "Error HTTP".to_string()
+        };
+    }
+
+    let seguro = PERMITIDOS.iter().any(|p| candidato == *p)
+        && !candidato.contains(['@', '/', '\\', '\n', '\r'])
+        && !candidato.to_ascii_lowercase().contains("http://");
+    if seguro {
+        candidato.to_string()
+    } else {
+        "Error no clasificado".to_string()
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Modelos
 // ---------------------------------------------------------------------------
 
@@ -1982,6 +2067,37 @@ pub(crate) fn normalize(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sanitizador_no_filtra_pii() {
+        assert_eq!(sanitizar_mensaje("Error de red: https://x?q=ácido"), "Error de red");
+        assert_eq!(sanitizar_mensaje("Error al guardar: C:\\Users\\Pepe\\x"), "Error no clasificado");
+        assert_eq!(sanitizar_mensaje("X-Api-Key=abc"), "Error no clasificado");
+        assert_eq!(sanitizar_mensaje("El servidor respondió HTTP 503"), "HTTP 503");
+    }
+
+    #[test]
+    fn cola_de_reportes_dedupe_y_limita() {
+        let base = ReporteError {
+            ts: 1, plataforma: "web".into(), version: "0.1.0".into(),
+            continente: "Europa".into(), idioma: "es".into(), modulo: "pug".into(),
+            tipo: "red".into(), mensaje: "Error de red".into(),
+            veces: 1, intentos: 0, ultimo_intento: 0,
+        };
+        let mut v = Vec::new();
+        for _ in 0..60 {
+            insertar_reporte(&mut v, base.clone(), 1);
+        }
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].veces, 60);
+        for i in 0..60 {
+            let mut r = base.clone();
+            r.ts = 100 + i;
+            r.modulo = format!("mod-{i}");
+            insertar_reporte(&mut v, r, 100 + i);
+        }
+        assert_eq!(v.len(), MAX_REPORTES);
+    }
 
     #[test]
     fn hay_paises_y_temas() {
